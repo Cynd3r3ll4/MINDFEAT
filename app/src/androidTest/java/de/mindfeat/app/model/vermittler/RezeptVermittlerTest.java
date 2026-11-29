@@ -315,7 +315,19 @@ public class RezeptVermittlerTest {
         return zutat;
     }
 
-    // Beim Löschen eines Rezepts werden auch seine Essensplaneinträge entfernt.
+    // Freie Essenseinträge werden angelegt und bei erneuter Eingabe wiederverwendet
+    @Test
+    public void freienEintragAnlegenUndWiederverwenden() {
+        Rezept ersterEintrag = rezeptVermittler.freienEintragNachTitelAbrufenOderAnlegen("Bei Mama essen");
+        Rezept zweiterEintrag = rezeptVermittler.freienEintragNachTitelAbrufenOderAnlegen("bei mama essen");
+        assertNotNull(ersterEintrag);
+        assertNotNull(zweiterEintrag);
+        assertEquals(ersterEintrag.getId(), zweiterEintrag.getId());
+        assertEquals(0, rezeptVermittler.alleAbrufen().size());
+        assertEquals(1, rezeptVermittler.essensplanEintraegeAbrufen("").size());
+    }
+
+        // Beim Löschen eines Rezepts werden auch seine Essensplaneinträge entfernt.
     @Test
     public void rezeptLoeschenEntferntZugehoerigeEssensplaneintraege() {
         Rezept rezept = new Rezept("Kartoffelsuppe", null, 2);

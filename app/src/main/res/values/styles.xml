@@ -108,6 +108,8 @@
         <!-- Textfarbe und Platzhalterfarbe -->
         <item name="android:textColor">?attr/colorOnSurface</item>
         <item name="android:textColorHint">?attr/colorOnSurface</item>
+        <!-- Schatten / Elevation für Autocomplete-Dropdowns -->
+        <item name="android:popupElevation">3dp</item>
         <!-- Standard-Unterstreichung entfernen -->
         <item name="android:background">@null</item>
         <!-- Vertikale Zentrierung und Mindesthöhe für Barrierefreiheit (Touch Target >= 48dp) -->

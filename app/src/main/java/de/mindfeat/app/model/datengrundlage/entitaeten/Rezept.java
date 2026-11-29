@@ -1,6 +1,7 @@
 package de.mindfeat.app.model.datengrundlage.entitaeten;
 
 import androidx.room.Entity;
+import androidx.room.Ignore;
 import androidx.room.PrimaryKey;
 
 @Entity(tableName = "rezepte")
@@ -19,6 +20,12 @@ public class Rezept {
         setTitel(titel);
         setBildPfad(bildPfad);
         setPortionen(portionen);
+    }
+
+    // Konstruktor für freie Essenseinträge im Essensplan (nur Titel)
+    @Ignore
+    public Rezept(String titel) {
+        this(titel, null, 1);
     }
 
     // Getter und Setter

@@ -1,6 +1,7 @@
 package de.mindfeat.app.controller;
 
 import de.mindfeat.app.model.datengrundlage.entitaeten.Essensplan;
+import de.mindfeat.app.model.datengrundlage.entitaeten.Rezept;
 import de.mindfeat.app.model.vermittler.EssensplanVermittler;
 import de.mindfeat.app.model.vermittler.RezeptVermittler;
 
@@ -29,6 +30,12 @@ public class EssensplanController {
         ausfuehren(() -> essensplanVermittler.anlegen(essensplan), callback);
     }
 
+    // Essensplan mit allen Tages-Einträgen anlegen
+    public void anlegenMitEintraegen(Essensplan essensplan, List<EssensplanVermittler.EintragAngabe> eintraege, Callback<Long> callback) {
+        ausfuehren(
+                () -> essensplanVermittler.anlegenMitEintraegen(essensplan, eintraege), callback);
+    }
+
     // Einen vorhandenen Essensplan bearbeiten
     public void bearbeiten(Essensplan essensplan, Callback<Void> callback
     ) {
@@ -43,6 +50,11 @@ public class EssensplanController {
     // Einen Essensplan mit allen Einträgen und Rezeptdetails abrufen
     public void nachIdMitDetailsAbrufen(int essensplanId, Callback<EssensplanVermittler.EssensplanDetails> callback) {
         ausfuehren(() -> essensplanVermittler.nachIdMitDetailsAbrufen(essensplanId), callback);
+    }
+
+    // Rezeptvorschläge und freie Einträge für die Eingabe suchen
+    public void essensplanEintraegeAbrufen(String suchtext, Callback<List<Rezept>> callback) {
+        ausfuehren(() -> essensplanVermittler.essensplanEintraegeAbrufen(suchtext), callback);
     }
 
     // Ein Rezept an einem bestimmten Datum zum Essensplan hinzufügen

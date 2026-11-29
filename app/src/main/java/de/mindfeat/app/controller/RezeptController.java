@@ -1,5 +1,6 @@
 package de.mindfeat.app.controller;
 
+import de.mindfeat.app.model.datengrundlage.entitaeten.Kategorie;
 import de.mindfeat.app.model.datengrundlage.entitaeten.Rezept;
 import de.mindfeat.app.model.datengrundlage.entitaeten.Zutat;
 import de.mindfeat.app.model.vermittler.RezeptVermittler;
@@ -34,6 +35,11 @@ public class RezeptController {
     // Alle bereits verwendeten Einheiten für Autocomplete abrufen
     public void alleEinheitenAbrufen(Callback<List<String>> callback) {
         ausfuehren(rezeptVermittler::alleEinheitenAbrufen, callback);
+    }
+
+    // Alle gespeicherten Kategorien für die Autovervollständigung abrufen
+    public void alleKategorienAbrufen(Callback<List<Kategorie>> callback) {
+        ausfuehren(rezeptVermittler::alleKategorienAbrufen, callback);
     }
 
     // Rezepte anhand eines Suchbegriffs suchen

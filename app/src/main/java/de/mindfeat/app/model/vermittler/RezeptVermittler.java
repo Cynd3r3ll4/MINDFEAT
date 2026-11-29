@@ -292,11 +292,39 @@ public class RezeptVermittler {
         return rezeptDAO.nachSuchtextAbrufen(suchtext.trim());
     }
 
+    // Alle Rezepte und freien Einträge für die Essensplan-Erstellung abrufen
+    public List<Rezept> essensplanEintraegeAbrufen(String suchtext) {
+        if (suchtext == null || suchtext.trim().isEmpty()) {
+            return rezeptDAO.alleFuerEssensplanAbrufen();
+        }
+        return rezeptDAO.fuerEssensplanNachSuchtextAbrufen(suchtext.trim());
+    }
+
+
+    // Einen freien Essenseintrag wiederverwenden oder neu anlegen
+    public Rezept freienEintragNachTitelAbrufenOderAnlegen(String titel) {
+        if (titel == null || titel.trim().isEmpty()) {
+            throw new IllegalArgumentException("Bitte gib eine Bezeichnung für den Essenseintrag ein.");
+        }
+        String bereinigterTitel = titel.trim();
+        Rezept echtesRezept = rezeptDAO.nachTitelMitZutatenAbrufen(bereinigterTitel);
+        if (echtesRezept != null) {
+            return echtesRezept;
+        }
+        Rezept freierEintrag = rezeptDAO.nachTitelOhneZutatenAbrufen(bereinigterTitel);
+        if (freierEintrag != null) {
+            return freierEintrag;
+        }
+        Rezept neuerEintrag = new Rezept(bereinigterTitel);
+        long neueId = rezeptDAO.einfuegen(neuerEintrag);
+        neuerEintrag.setId((int) neueId);
+        return neuerEintrag;
+    }
+
     // Ein Rezept vollständig löschen
     public boolean loeschen(int rezeptId) {
         if (rezeptId < 1) {
-            throw new IllegalArgumentException(
-                    "Ein Rezept muss ausgewählt sein.");
+            throw new IllegalArgumentException("Ein Rezept muss ausgewählt sein.");
         }
         Rezept rezept = rezeptDAO.nachIdAbrufen(rezeptId);
         if (rezept == null) {
@@ -308,6 +336,11 @@ public class RezeptVermittler {
     // Alle bereits gespeicherten Zutaten für Eingabevorschläge abrufen
     public List<Zutat> alleZutatenAbrufen() {
         return zutatDAO.alleAbrufen();
+    }
+
+    // Alle bereits gespeicherten Kategorien für Eingabevorschläge abrufen
+    public List<Kategorie> alleKategorienAbrufen() {
+        return kategorieDAO.alleAbrufen();
     }
 
     // Eine vorhandene Zutat unabhängig von Groß-/Kleinschreibung finden

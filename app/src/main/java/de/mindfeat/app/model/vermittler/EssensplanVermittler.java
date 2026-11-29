@@ -22,14 +22,21 @@ public class EssensplanVermittler {
     private final EssensplanDAO essensplanDAO;
     private final InhaltEssensplanDAO inhaltEssensplanDAO;
     private final RezeptVermittler rezeptVermittler;
+    private final ZentraleDatenbank datenbank;
 
     public EssensplanVermittler(ZentraleDatenbank datenbank) {
         if (datenbank == null) {
             throw new IllegalArgumentException("Eine Datenbank muss gewählt werden.");
         }
+        this.datenbank = datenbank;
         this.essensplanDAO = datenbank.essensplanDAO();
         this.inhaltEssensplanDAO = datenbank.inhaltEssensplanDAO();
         this.rezeptVermittler = new RezeptVermittler(datenbank);
+    }
+
+    // Rezepte und freie Einträge für die Essensplan-Erstellung suchen
+    public List<Rezept> essensplanEintraegeAbrufen(String suchtext) {
+        return rezeptVermittler.essensplanEintraegeAbrufen(suchtext);
     }
 
     // Einen neuen Essensplan vollständig anlegen
@@ -40,6 +47,36 @@ public class EssensplanVermittler {
         long id = essensplanDAO.einfuegen(essensplan);
         essensplan.setId((int) id);
         return id;
+    }
+
+    // Essensplan einschließlich aller Tages-Einträge speichern
+    public long anlegenMitEintraegen(Essensplan essensplan, List<EintragAngabe> eintraege) {
+        if (essensplan == null) {
+            throw new IllegalArgumentException(
+                    "Ein Essensplan muss ausgewählt sein.");
+        }
+        final long[] essensplanId = {0};
+        datenbank.runInTransaction(() -> {
+            essensplanId[0] = anlegen(essensplan);
+            if (eintraege == null) {
+                return;
+            }
+            for (EintragAngabe angabe : eintraege) {
+                if (angabe == null) {
+                    throw new IllegalArgumentException(
+                            "Ein Essenseintrag darf nicht null sein.");
+                }
+                int rezeptId;
+                if (angabe.getRezeptId() != null) {
+                    rezeptId = angabe.getRezeptId();
+                } else {
+                    Rezept rezept = rezeptVermittler.freienEintragNachTitelAbrufenOderAnlegen(angabe.getTitel());
+                    rezeptId = rezept.getId();
+                }
+                inhaltHinzufuegen((int) essensplanId[0], rezeptId, angabe.getDatum());
+            }
+        });
+        return essensplanId[0];
     }
 
     // Einen vorhandenen Plan bearbeiten
@@ -221,6 +258,41 @@ public class EssensplanVermittler {
     private void pruefeId(int id, String bezeichnung) {
         if (id < 1) {
             throw new IllegalArgumentException(bezeichnung + " muss größer als 0 sein.");
+        }
+    }
+
+    // Eingabedaten eines einzelnen Essensplan-Tages
+    public static class EintragAngabe {
+
+        private final String datum;
+        private final Integer rezeptId;
+        private final String titel;
+
+        public EintragAngabe(String datum, Integer rezeptId, String titel) {
+            if (datum == null || datum.trim().isEmpty()) {
+                throw new IllegalArgumentException("Ein Datum muss angegeben werden.");
+            }
+            LocalDate.parse(datum);
+            if (rezeptId != null && rezeptId < 1) {
+                throw new IllegalArgumentException(
+                        "Die Rezept-ID muss größer als 0 sein.");
+            }
+            if (rezeptId == null && (titel == null || titel.trim().isEmpty())) {
+                throw new IllegalArgumentException(
+                        "Ein Rezept oder eine freie Bezeichnung muss angegeben werden.");
+            }
+            this.datum = datum;
+            this.rezeptId = rezeptId;
+            this.titel = titel == null ? null : titel.trim();
+        }
+        public String getDatum() {
+            return datum;
+        }
+        public Integer getRezeptId() {
+            return rezeptId;
+        }
+        public String getTitel() {
+            return titel;
         }
     }
 

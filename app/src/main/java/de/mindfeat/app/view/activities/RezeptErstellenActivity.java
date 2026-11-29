@@ -5,15 +5,17 @@ import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.View;
-import android.widget.ArrayAdapter;
 import android.widget.AutoCompleteTextView;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ListPopupWindow;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -21,6 +23,7 @@ import androidx.activity.EdgeToEdge;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
@@ -53,12 +56,14 @@ import de.mindfeat.app.model.datengrundlage.entitaeten.RezeptZutat;
 import de.mindfeat.app.model.datengrundlage.entitaeten.Zubereitungsschritt;
 import de.mindfeat.app.model.datengrundlage.entitaeten.Zutat;
 import de.mindfeat.app.model.vermittler.RezeptVermittler;
+import de.mindfeat.app.view.adapter.AutocompleteVorschlagAdapter;
+import de.mindfeat.app.view.helfer.AutocompleteHelfer;
 import de.mindfeat.app.view.helfer.BildHelfer;
 
 public class RezeptErstellenActivity extends AppCompatActivity {
 
     private EditText etTitel;
-    private EditText etKategorien;
+    private AutoCompleteTextView etKategorien;
     private EditText etPortionen;
     private ImageView ivRezeptBild;
     private MaterialCardView cardRezeptVorschau;
@@ -84,6 +89,12 @@ public class RezeptErstellenActivity extends AppCompatActivity {
     private final ExecutorService bildVorschauExecutor = Executors.newSingleThreadExecutor();
     private TextView tvFormularTitel;
     private int bearbeitungsRezeptId = -1; //-1 bedeutet: neues Rezept anlegen, eine positive ID bedeutet: vorhandenes Rezept bearbeiten
+    private final List<String> vorhandeneKategorien = new ArrayList<>();
+    private AutocompleteVorschlagAdapter kategorienAdapter;
+    private ListPopupWindow kategorienPopup;
+    private boolean kategorieWirdUebernommen = false;
+    private int kategorienVorschlagStart = 0;
+    private int kategorienVorschlagEnde = 0;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -92,6 +103,7 @@ public class RezeptErstellenActivity extends AppCompatActivity {
         setContentView(R.layout.activity_rezept_erstellen);
         ansichtenInitialisieren();
         controllerEinrichten();
+        kategorienVorschlaegeLaden();
         einheitenVorschlaegeLaden();
         zutatenVorschlaegeLaden();
         bildLauncherEinrichten();
@@ -125,6 +137,60 @@ public class RezeptErstellenActivity extends AppCompatActivity {
         ZentraleDatenbank datenbank = ZentraleDatenbank.getInstance(getApplicationContext());
         RezeptVermittler vermittler = new RezeptVermittler(datenbank);
         rezeptController = new RezeptController(vermittler, datenbankExecutor, this::runOnUiThread);
+    }
+
+    // Bereits gespeicherte Kategorien aus Room laden
+    private void kategorienVorschlaegeLaden() {
+        rezeptController.alleKategorienAbrufen(new RezeptController.Callback<>() {
+            @Override
+            public void beiErfolg(List<Kategorie> kategorien) {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                vorhandeneKategorien.clear();
+                if (kategorien != null) {
+                    for (Kategorie kategorie : kategorien) {
+                        if (kategorie != null && kategorie.getName() != null && !kategorie.getName().trim().isEmpty()) {
+                            vorhandeneKategorien.add(kategorie.getName());
+                        }
+                    }
+                }
+                kategorienAdapterEinrichten();
+            }
+            @Override
+            public void beiFehler(Exception exception) {
+            }
+        });
+    }
+    private void kategorienAdapterEinrichten() {
+        kategorienAdapter = new AutocompleteVorschlagAdapter(RezeptErstellenActivity.this, new ArrayList<>());
+        kategorienPopup = new ListPopupWindow(this);
+        kategorienPopup.setAnchorView(etKategorien);
+        kategorienPopup.setAdapter(kategorienAdapter);
+        kategorienPopup.setModal(true);
+        kategorienPopup.setHeight(ListPopupWindow.WRAP_CONTENT);
+        AutocompleteHelfer.dropdownEinrichten(etKategorien);
+        kategorienPopup.setBackgroundDrawable(ContextCompat.getDrawable(this, R.drawable.bg_autocomplete_vorschlag));
+        kategorienPopup.setOnItemClickListener((parent, view, position, id) -> {
+            String ausgewaehlteKategorie = kategorienAdapter.getItem(position);
+            if (ausgewaehlteKategorie != null) {
+                kategorieUebernehmen(ausgewaehlteKategorie);
+            }
+        });
+        etKategorien.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            }
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+                if (!kategorieWirdUebernommen) {
+                    kategorienVorschlaegeAktualisieren();
+                }
+            }
+            @Override
+            public void afterTextChanged(Editable s) {
+            }
+        });
     }
 
     // Prüft, ob ein vorhandenes Rezept bearbeitet werden soll, ohne gültige Rezept-ID bleibt die Activity im Erstellungsmodus
@@ -246,6 +312,87 @@ public class RezeptErstellenActivity extends AppCompatActivity {
         btnRezeptBildEntfernen.setVisibility(View.GONE);
     }
 
+    // Ermittelt den Kategorie-Abschnitt, in dem sich der Cursor befindet
+    private int[] kategorienTokenBereichErmitteln(String text, int cursorPosition) {
+        if (text == null) {
+            return new int[]{0, 0};
+        }
+        cursorPosition = Math.max(0, Math.min(cursorPosition, text.length()));
+        int start = text.lastIndexOf(",", Math.max(0, cursorPosition - 1)) + 1;
+        int ende = text.indexOf(",", cursorPosition);
+        if (ende == -1) {
+            ende = text.length();
+        }
+        while (start < ende && Character.isWhitespace(text.charAt(start))) {
+            start++;
+        }
+        while (ende > start && Character.isWhitespace(text.charAt(ende - 1))) {
+            ende--;
+        }
+        return new int[]{start, ende};
+    }
+
+    // Vorschläge anhand des aktuell bearbeiteten Kategorie-Abschnitts aktualisieren
+    private void kategorienVorschlaegeAktualisieren() {
+        if (kategorienAdapter == null || kategorienPopup == null) {
+            return;
+        }
+        String gesamterText = etKategorien.getText().toString();
+        int cursorPosition = etKategorien.getSelectionStart();
+        if (cursorPosition < 0) {
+            cursorPosition = gesamterText.length();
+        }
+        int[] bereich = kategorienTokenBereichErmitteln(gesamterText, cursorPosition);
+        kategorienVorschlagStart = bereich[0];
+        kategorienVorschlagEnde = bereich[1];
+        String suchtext = gesamterText.substring(kategorienVorschlagStart, kategorienVorschlagEnde).trim();
+        kategorienAdapter.clear();
+        if (suchtext.isEmpty()) {
+            kategorienPopup.dismiss();
+            return;
+        }
+        for (String kategorie : vorhandeneKategorien) {
+            if (kategorie.toLowerCase(Locale.ROOT).contains(suchtext.toLowerCase(Locale.ROOT))) {
+                kategorienAdapter.add(kategorie);
+            }
+        }
+        kategorienAdapter.notifyDataSetChanged();
+        if (kategorienAdapter.getCount() > 0) {
+            int feldBreite = etKategorien.getWidth();
+            if (feldBreite > 0) {
+                kategorienPopup.setWidth(feldBreite);
+            }
+            kategorienPopup.show();
+        } else {
+            kategorienPopup.dismiss();
+        }
+    }
+
+    // Ausgewählte Kategorie in den aktuellen Abschnitt übernehmen
+    private void kategorieUebernehmen(String kategorie) {
+        String bisherigerText = etKategorien.getText().toString();
+        int start = Math.max(0, Math.min(kategorienVorschlagStart, bisherigerText.length()));
+        int ende = Math.max(start, Math.min(kategorienVorschlagEnde, bisherigerText.length()));
+        String textVorher = bisherigerText.substring(0, start);
+        String textNachher = bisherigerText.substring(ende);
+        String neuerText = textVorher + kategorie + textNachher;
+        int neueCursorPosition = textVorher.length() + kategorie.length();
+        if (textNachher.startsWith(",")) {
+            neueCursorPosition++;
+            while (neueCursorPosition < neuerText.length() && Character.isWhitespace(neuerText.charAt(neueCursorPosition))) {
+                neueCursorPosition++;
+            }
+        } else {
+            neuerText = textVorher + kategorie + ", " + textNachher;
+            neueCursorPosition += 2;
+        }
+        kategorieWirdUebernommen = true;
+        etKategorien.setText(neuerText, false);
+        etKategorien.setSelection(Math.min(neueCursorPosition, neuerText.length()));
+        kategorieWirdUebernommen = false;
+        kategorienPopup.dismiss();
+    }
+
     // Bereits verwendete Einheiten aus Room laden
     private void einheitenVorschlaegeLaden() {
         rezeptController.alleEinheitenAbrufen(new RezeptController.Callback<>() {
@@ -274,14 +421,13 @@ public class RezeptErstellenActivity extends AppCompatActivity {
 
     // Vorschlagsadapter für ein Einheitenfeld setzen
     private void einheitenAdapterSetzen(AutoCompleteTextView feld) {
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(RezeptErstellenActivity.this, android.R.layout.simple_dropdown_item_1line, new ArrayList<>(vorhandeneEinheiten));
+        AutocompleteVorschlagAdapter adapter = new AutocompleteVorschlagAdapter(RezeptErstellenActivity.this, new ArrayList<>(vorhandeneEinheiten));
         feld.setAdapter(adapter);
         feld.setThreshold(1);
     }
 
     // Bereits gespeicherte Zutaten aus Room laden
     private void zutatenVorschlaegeLaden() {
-
         rezeptController.alleZutatenAbrufen(
                 new RezeptController.Callback<>() {
                     @Override
@@ -314,7 +460,7 @@ public class RezeptErstellenActivity extends AppCompatActivity {
     }
     // Vorschlagsadapter für ein Zutatenfeld setzen
     private void zutatenAdapterSetzen(AutoCompleteTextView feld) {
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(RezeptErstellenActivity.this, android.R.layout.simple_dropdown_item_1line, new ArrayList<>(vorhandeneZutaten));
+        AutocompleteVorschlagAdapter adapter = new AutocompleteVorschlagAdapter(RezeptErstellenActivity.this, new ArrayList<>(vorhandeneZutaten));
         feld.setAdapter(adapter);
         feld.setThreshold(1);
     }
@@ -402,6 +548,7 @@ public class RezeptErstellenActivity extends AppCompatActivity {
         feld.setInputType(inputType);
         feld.setSingleLine(true);
         feld.setThreshold(1);
+        AutocompleteHelfer.dropdownEinrichten(feld);
         return feld;
     }
 

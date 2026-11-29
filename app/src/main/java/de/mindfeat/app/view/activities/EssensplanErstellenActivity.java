@@ -3,10 +3,14 @@ package de.mindfeat.app.view.activities;
 import android.content.Intent;
 import android.os.Bundle;
 import android.text.Editable;
+import android.text.InputType;
 import android.text.TextWatcher;
+import android.util.Log;
 import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
+import android.widget.ArrayAdapter;
+import android.widget.AutoCompleteTextView;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -29,10 +33,21 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 import de.mindfeat.app.MainActivity;
 import de.mindfeat.app.R;
+import de.mindfeat.app.controller.EssensplanController;
+import de.mindfeat.app.model.datengrundlage.ZentraleDatenbank;
+import de.mindfeat.app.model.datengrundlage.entitaeten.Essensplan;
+import de.mindfeat.app.model.datengrundlage.entitaeten.Rezept;
+import de.mindfeat.app.model.vermittler.EssensplanVermittler;
+import de.mindfeat.app.view.adapter.AutocompleteVorschlagAdapter;
+import de.mindfeat.app.view.helfer.AutocompleteHelfer;
 
 public class EssensplanErstellenActivity extends AppCompatActivity {
 
@@ -43,6 +58,9 @@ public class EssensplanErstellenActivity extends AppCompatActivity {
     private LocalDate startDatum;
     private LocalDate endDatum;
     private final DateTimeFormatter datumsFormat = DateTimeFormatter.ofPattern("dd.MM.yyyy", Locale.GERMANY);
+    private EssensplanController essensplanController;
+    private ExecutorService datenbankExecutor;
+    private final List<TagesEintrag> tagesEintraege = new ArrayList<>();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -50,6 +68,7 @@ public class EssensplanErstellenActivity extends AppCompatActivity {
         EdgeToEdge.enable(this);
         setContentView(R.layout.activity_essensplan_erstellen);
         ansichtenInitialisieren();
+        datenverbindungEinrichten();
         datumsEingabeEinrichten(tvStartDatum, true);
         datumsEingabeEinrichten(tvEndDatum, false);
         klickaktionenEinrichten();
@@ -68,6 +87,14 @@ public class EssensplanErstellenActivity extends AppCompatActivity {
         }
     }
 
+    // Verbindung zwischen Activity, Controller und Datenbank herstellen
+    private void datenverbindungEinrichten() {
+        datenbankExecutor = Executors.newSingleThreadExecutor();
+        ZentraleDatenbank datenbank = ZentraleDatenbank.getInstance(getApplicationContext());
+        EssensplanVermittler essensplanVermittler = new EssensplanVermittler(datenbank);
+        essensplanController = new EssensplanController(essensplanVermittler, datenbankExecutor, this::runOnUiThread);
+    }
+
     // Klickaktionen der statischen UI-Elemente
     private void klickaktionenEinrichten() {
         findViewById(R.id.btnStartDatumWaehlen).setOnClickListener(v -> datumWaehlen(true));
@@ -80,8 +107,7 @@ public class EssensplanErstellenActivity extends AppCompatActivity {
                     finish();
                 });
         findViewById(R.id.btnEssensplanAbbrechen).setOnClickListener(v -> finish());
-        findViewById(R.id.btnEssensplanSpeichern).setOnClickListener(v ->
-                        Toast.makeText(this, "Die Speicherfunktion ergänzen wir im nächsten Schritt.", Toast.LENGTH_SHORT).show());
+        findViewById(R.id.btnEssensplanSpeichern).setOnClickListener(v -> essensplanSpeichern());
     }
 
     // Ermöglicht die Datumseingabe mit automatischen Punkten
@@ -206,6 +232,7 @@ public class EssensplanErstellenActivity extends AppCompatActivity {
     // Erzeugt für jeden Tag des Zeitraums eine Zeile
     private void tagesEintraegeErstellen() {
         layoutTagesEintraege.removeAllViews();
+        tagesEintraege.clear();
         if (startDatum == null || endDatum == null) {
             return;
         }
@@ -216,7 +243,7 @@ public class EssensplanErstellenActivity extends AppCompatActivity {
         }
     }
 
-    // Erstellt eine einzelne Tageszeile
+    // Erstellt eine einzelne Tageszeile mit Autovervollständigung
     private void tagesEintragHinzufuegen(LocalDate datum) {
         LinearLayout zeile = new LinearLayout(this);
         zeile.setOrientation(LinearLayout.HORIZONTAL);
@@ -228,21 +255,29 @@ public class EssensplanErstellenActivity extends AppCompatActivity {
         zeile.setLayoutParams(zeilenParams);
         String kuerzel;
         switch (datum.getDayOfWeek()) {
-            case MONDAY: kuerzel = "Mo";
+            case MONDAY:
+                kuerzel = "Mo";
                 break;
-            case TUESDAY: kuerzel = "Di";
+            case TUESDAY:
+                kuerzel = "Di";
                 break;
-            case WEDNESDAY: kuerzel = "Mi";
+            case WEDNESDAY:
+                kuerzel = "Mi";
                 break;
-            case THURSDAY: kuerzel = "Do";
+            case THURSDAY:
+                kuerzel = "Do";
                 break;
-            case FRIDAY: kuerzel = "Fr";
+            case FRIDAY:
+                kuerzel = "Fr";
                 break;
-            case SATURDAY: kuerzel = "Sa";
+            case SATURDAY:
+                kuerzel = "Sa";
                 break;
-            case SUNDAY: kuerzel = "So";
+            case SUNDAY:
+                kuerzel = "So";
                 break;
-            default: kuerzel = "";
+            default:
+                kuerzel = "";
                 break;
         }
         FrameLayout tagAnsicht = (FrameLayout) LayoutInflater.from(this).inflate(R.layout.dynamische_buttons, zeile, false);
@@ -252,12 +287,91 @@ public class EssensplanErstellenActivity extends AppCompatActivity {
         LinearLayout.LayoutParams tagParams = new LinearLayout.LayoutParams(dpZuPixel(44), dpZuPixel(44));
         tagParams.setMargins(0, 0, dpZuPixel(12), 0);
         tagAnsicht.setLayoutParams(tagParams);
-        EditText rezeptEingabefeld = new EditText(this, null, 0, R.style.Widget_Mindfeat_FeldEingabe);
-        rezeptEingabefeld.setText(R.string.rezept_auswaehlen);
+        AutoCompleteTextView rezeptEingabefeld = new AutoCompleteTextView(this, null, 0, R.style.Widget_Mindfeat_FeldEingabe) {
+            @Override
+            public void performFiltering(CharSequence text, int keyCode) {
+            }
+            @Override
+            protected void replaceText(CharSequence text) {
+            }};
+        rezeptEingabefeld.setHint(R.string.rezept_auswaehlen);
+        rezeptEingabefeld.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         rezeptEingabefeld.setSingleLine(true);
-        rezeptEingabefeld.setFocusable(false);
-        rezeptEingabefeld.setClickable(true);
-        rezeptEingabefeld.setCursorVisible(false);
+        rezeptEingabefeld.setThreshold(1);
+        rezeptEingabefeld.setFocusable(true);
+        rezeptEingabefeld.setFocusableInTouchMode(true);
+        rezeptEingabefeld.setCursorVisible(true);
+        rezeptEingabefeld.setPadding(dpZuPixel(12), 0, dpZuPixel(12), 0);
+        AutocompleteVorschlagAdapter adapter = new AutocompleteVorschlagAdapter(this, new ArrayList<>());
+        rezeptEingabefeld.setAdapter(adapter);
+        AutocompleteHelfer.dropdownEinrichten(rezeptEingabefeld);
+        TagesEintrag tagesEintrag = new TagesEintrag(datum, rezeptEingabefeld, adapter);
+        rezeptEingabefeld.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            }
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+                if (tagesEintrag.auswahlWirdUebernommen) {
+                    tagesEintrag.auswahlWirdUebernommen = false;
+                    return;
+                }
+                rezeptVorschlaegeAbrufen(tagesEintrag);
+            }
+            @Override
+            public void afterTextChanged(Editable editable) {
+            }
+        });
+        rezeptEingabefeld.setOnItemClickListener((parent, view, position, id) -> {
+            if (position >= tagesEintrag.vorschlaege.size()) {
+                return;
+            }
+            Rezept ausgewaehlt = tagesEintrag.vorschlaege.get(position);
+            String bisherigerText = rezeptEingabefeld.getText().toString();
+            int start = tagesEintrag.vorschlagStart;
+            int ende = tagesEintrag.vorschlagEnde;
+            Log.d("MINDFEAT_AUTOCOMPLETE",
+                    "KLICK | Text: [" + bisherigerText + "]"
+                            + " | Auswahl: [" + ausgewaehlt.getTitel() + "]"
+                            + " | Start: " + start
+                            + " | Ende: " + ende
+                            + " | Ersetzter Text: ["
+                            + (start >= 0 && ende >= start && ende <= bisherigerText.length()
+                            ? bisherigerText.substring(start, ende)
+                            : "UNGÜLTIG")
+                            + "]");
+            if (start < 0 || ende < start || ende > bisherigerText.length()) {
+                rezeptEingabefeld.dismissDropDown();
+                return;
+            }
+            String textVorToken = bisherigerText.substring(0, start);
+            String textNachToken = bisherigerText.substring(ende);
+            int naechstesZeichen = 0;
+            while (naechstesZeichen < textNachToken.length() && Character.isWhitespace(textNachToken.charAt(naechstesZeichen))) {
+                naechstesZeichen++;
+            }
+            boolean kommaVorhanden = naechstesZeichen < textNachToken.length() && textNachToken.charAt(naechstesZeichen) == ',';
+            String neuerText = textVorToken + ausgewaehlt.getTitel();
+            if (kommaVorhanden) {
+                neuerText += textNachToken;
+            } else {
+                neuerText += ", " + textNachToken;
+            }
+            tagesEintrag.auswahlWirdUebernommen = true;
+            rezeptEingabefeld.setText(neuerText, false);
+            int cursorPosition = textVorToken.length() + ausgewaehlt.getTitel().length();
+            if (kommaVorhanden) {
+                cursorPosition += naechstesZeichen + 1;
+                while (cursorPosition < neuerText.length() && Character.isWhitespace(neuerText.charAt(cursorPosition))) {
+                    cursorPosition++;
+                }
+            } else {
+                cursorPosition += 2;
+            }
+            rezeptEingabefeld.setSelection(Math.min(cursorPosition, neuerText.length())
+            );
+            rezeptEingabefeld.dismissDropDown();
+        });
         MaterialCardView rezeptFeld = new MaterialCardView(this);
         rezeptFeld.setRadius(dpZuPixel(10));
         rezeptFeld.setCardElevation(dpZuPixel(3));
@@ -270,6 +384,97 @@ public class EssensplanErstellenActivity extends AppCompatActivity {
         zeile.addView(tagAnsicht);
         zeile.addView(rezeptFeld);
         layoutTagesEintraege.addView(zeile);
+        tagesEintraege.add(tagesEintrag);
+    }
+
+
+    // Passende Rezepte und freie Einträge für den aktuell bearbeiteten Abschnitt suchen
+    private void rezeptVorschlaegeAbrufen(TagesEintrag tagesEintrag) {
+        String gesamterText = tagesEintrag.eingabe.getText().toString();
+        int cursorPosition = tagesEintrag.eingabe.getSelectionStart();
+        int[] bereich = tokenBereichErmitteln(gesamterText, cursorPosition);
+        Log.d("MINDFEAT_AUTOCOMPLETE",
+                "SUCHE | Text: [" + gesamterText + "]"
+                        + " | Cursor: " + cursorPosition
+                        + " | Start: " + bereich[0]
+                        + " | Ende: " + bereich[1]
+                        + " | Token: ["
+                        + gesamterText.substring(bereich[0], bereich[1]).trim()
+                        + "]");
+        tagesEintrag.vorschlagStart = bereich[0];
+        tagesEintrag.vorschlagEnde = bereich[1];
+        String suchtext = gesamterText.substring(bereich[0], bereich[1]).trim();
+        if (suchtext.isEmpty()) {
+            tagesEintrag.suchAnfrage++;
+            tagesEintrag.vorschlaege.clear();
+            tagesEintrag.adapter.clear();
+            tagesEintrag.eingabe.dismissDropDown();
+            return;
+        }
+        int startPosition = bereich[0];
+        int endPosition = bereich[1];
+        long anfrageNummer = ++tagesEintrag.suchAnfrage;
+        essensplanController.essensplanEintraegeAbrufen(suchtext, new EssensplanController.Callback<>() {
+                    @Override
+                    public void beiErfolg(List<Rezept> rezepte) {
+                        if (isFinishing() || isDestroyed()) {
+                            return;
+                        }
+                        if (anfrageNummer != tagesEintrag.suchAnfrage) {
+                            return;
+                        }
+                        String aktuellerText = tagesEintrag.eingabe.getText().toString();
+                        int aktuellerCursor = tagesEintrag.eingabe.getSelectionStart();
+                        int[] aktuellerBereich = tokenBereichErmitteln(aktuellerText, aktuellerCursor);
+                        String aktuellerSuchtext = aktuellerText.substring(aktuellerBereich[0], aktuellerBereich[1]).trim();
+                        if (!aktuellerSuchtext.equals(suchtext) || aktuellerBereich[0] != startPosition || aktuellerBereich[1] != endPosition) {
+                            return;
+                        }
+                        tagesEintrag.vorschlaege.clear();
+                        tagesEintrag.vorschlaege.addAll(rezepte);
+                        tagesEintrag.adapter.clear();
+                        for (Rezept rezept : rezepte) {
+                            tagesEintrag.adapter.add(rezept.getTitel());
+                        }
+                        tagesEintrag.adapter.notifyDataSetChanged();
+                        if (rezepte.isEmpty()) {
+                            tagesEintrag.eingabe.dismissDropDown();
+                        } else if (tagesEintrag.eingabe.hasFocus()) {
+                            tagesEintrag.eingabe.showDropDown();
+                        }
+                    }
+                    @Override
+                    public void beiFehler(Exception exception) {
+                        if (isFinishing() || isDestroyed()) {
+                            return;
+                        }
+                        Toast.makeText(EssensplanErstellenActivity.this, "Die Rezeptvorschläge konnten nicht geladen werden.", Toast.LENGTH_SHORT).show();
+                    }
+                }
+        );
+    }
+
+    // Hilfsmethode: ermittelt den Textbereich zwischen den Kommas an der Cursorposition
+    private int[] tokenBereichErmitteln(String text, int cursorPosition) {
+        if (text == null) {
+            return new int[]{0, 0};
+        }
+        if (cursorPosition < 0) {
+            cursorPosition = text.length();
+        }
+        cursorPosition = Math.min(cursorPosition, text.length());
+        int start = text.lastIndexOf(",", Math.max(0, cursorPosition - 1)) + 1;
+        int ende = text.indexOf(",", cursorPosition);
+        if (ende == -1) {
+            ende = text.length();
+        }
+        while (start < ende && Character.isWhitespace(text.charAt(start))) {
+            start++;
+        }
+        while (ende > start && Character.isWhitespace(text.charAt(ende - 1))) {
+            ende--;
+        }
+        return new int[]{start, ende};
     }
 
     private TextView erstelleTagText(String kuerzel) {
@@ -293,5 +498,73 @@ public class EssensplanErstellenActivity extends AppCompatActivity {
             v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom);
             return insets;
         });
+    }
+
+    // Essensplan einschließlich aller ausgewählten Mahlzeiten speichern
+    private void essensplanSpeichern() {
+        if (startDatum == null || endDatum == null) {
+            Toast.makeText(this, "Bitte wähle einen gültigen Zeitraum aus.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        List<EssensplanVermittler.EintragAngabe> eintraege = new ArrayList<>();
+        for (TagesEintrag tagesEintrag : tagesEintraege) {
+            String eingabe = tagesEintrag.eingabe.getText().toString();
+            String[] titel = eingabe.split(",");
+            for (String einzelnerTitel : titel) {
+                String bereinigterTitel = einzelnerTitel.trim();
+                if (bereinigterTitel.isEmpty()) {
+                    continue;
+                }
+                eintraege.add(new EssensplanVermittler.EintragAngabe(tagesEintrag.datum.toString(), null, bereinigterTitel));
+            }
+        }
+        Essensplan essensplan = new Essensplan(startDatum.toString(), endDatum.toString(), 1);
+        View speichernButton = findViewById(R.id.btnEssensplanSpeichern);
+        speichernButton.setEnabled(false);
+        essensplanController.anlegenMitEintraegen(essensplan, eintraege, new EssensplanController.Callback<>() {
+            @Override
+            public void beiErfolg(Long essensplanId) {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                Toast.makeText(EssensplanErstellenActivity.this, "Der Essensplan wurde erfolgreich gespeichert.", Toast.LENGTH_SHORT).show();
+                setResult(RESULT_OK);
+                finish();
+            }
+
+            @Override
+            public void beiFehler(Exception exception) {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                speichernButton.setEnabled(true);
+                Toast.makeText(EssensplanErstellenActivity.this, "Der Essensplan konnte nicht gespeichert werden: " + exception.getMessage(), Toast.LENGTH_LONG).show();
+            }
+        });
+    }
+
+    // Speichert die Eingabedaten und Vorschläge eines einzelnen Tages
+    private static class TagesEintrag {
+        private final LocalDate datum;
+        private final AutoCompleteTextView eingabe;
+        private final ArrayAdapter<String> adapter;
+        private final List<Rezept> vorschlaege = new ArrayList<>();
+        private long suchAnfrage = 0;
+        private boolean auswahlWirdUebernommen = false;
+        private int vorschlagStart = 0;
+        private int vorschlagEnde = 0;
+        private TagesEintrag(LocalDate datum, AutoCompleteTextView eingabe, ArrayAdapter<String> adapter) {
+            this.datum = datum;
+            this.eingabe = eingabe;
+            this.adapter = adapter;
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (datenbankExecutor != null) {
+            datenbankExecutor.shutdown();
+        }
+        super.onDestroy();
     }
 }
