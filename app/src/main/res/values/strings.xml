@@ -100,6 +100,11 @@
         <item quantity="other">%d Tage</item>
     </plurals>
 
+    <string name="alternativtext_essensplan_aktion">Essensplanaktionen</string>
+    <string name="essensplan_aktion_vorschlag_generieren">Vorschlag generieren</string>
+    <string name="alternativtext_tagesplan_aktion">Tagesplanaktionen</string>
+    <string name="tagesplan_aktion_neuer_vorschlag">Neuer Vorschlag</string>
+
     <string name="essensplan_montag">Mo</string>
     <string name="essensplan_dienstag">Di</string>
     <string name="essensplan_mittwoch">Mi</string>

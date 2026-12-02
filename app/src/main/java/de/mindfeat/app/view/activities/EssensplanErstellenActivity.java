@@ -1,19 +1,26 @@
 package de.mindfeat.app.view.activities;
 
 import android.content.Intent;
+import android.content.res.ColorStateList;
+import android.graphics.Color;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.InputType;
 import android.text.TextWatcher;
 import android.util.Log;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
 import android.widget.AutoCompleteTextView;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.ImageButton;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.PopupWindow;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -24,6 +31,7 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.color.MaterialColors;
 import com.google.android.material.datepicker.CalendarConstraints;
 import com.google.android.material.datepicker.DateValidatorPointForward;
 import com.google.android.material.datepicker.MaterialDatePicker;
@@ -61,6 +69,8 @@ public class EssensplanErstellenActivity extends AppCompatActivity {
     private EssensplanController essensplanController;
     private ExecutorService datenbankExecutor;
     private final List<TagesEintrag> tagesEintraege = new ArrayList<>();
+    private PopupWindow essensplanAktionsPopup;
+    private PopupWindow tagesplanAktionsPopup;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -108,6 +118,13 @@ public class EssensplanErstellenActivity extends AppCompatActivity {
                 });
         findViewById(R.id.btnEssensplanAbbrechen).setOnClickListener(v -> finish());
         findViewById(R.id.btnEssensplanSpeichern).setOnClickListener(v -> essensplanSpeichern());
+        findViewById(R.id.btnEssensplanAktionen).setOnClickListener(v -> {
+            if (essensplanAktionsPopup != null && essensplanAktionsPopup.isShowing()) {
+                essensplanAktionsPopup.dismiss();
+            } else {
+                zeigeEssensplanAktionsmenue(v);
+            }
+        });
     }
 
     // Ermöglicht die Datumseingabe mit automatischen Punkten
@@ -381,12 +398,50 @@ public class EssensplanErstellenActivity extends AppCompatActivity {
         LinearLayout.LayoutParams rezeptParams = new LinearLayout.LayoutParams(0, dpZuPixel(52), 1f);
         rezeptParams.setMargins(dpZuPixel(2), dpZuPixel(4), dpZuPixel(2), dpZuPixel(4));
         rezeptFeld.setLayoutParams(rezeptParams);
+        ImageButton btnTagesplanAktionen = new ImageButton(this);
+        btnTagesplanAktionen.setImageResource(R.drawable.ic_punkte);
+        btnTagesplanAktionen.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        btnTagesplanAktionen.setPadding(dpZuPixel(0), dpZuPixel(0), dpZuPixel(0), dpZuPixel(0));
+        TypedValue hintergrundWert = new TypedValue();
+        getTheme().resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, hintergrundWert, true);
+        btnTagesplanAktionen.setBackgroundResource(hintergrundWert.resourceId);
+        btnTagesplanAktionen.setImageTintList(ColorStateList.valueOf(MaterialColors.getColor(this, R.attr.colorPrimary, Color.BLACK)));
+        btnTagesplanAktionen.setContentDescription(getString(R.string.alternativtext_tagesplan_aktion));
+        LinearLayout.LayoutParams aktionsParameter = new LinearLayout.LayoutParams(dpZuPixel(48), dpZuPixel(52));
+        aktionsParameter.setMargins(dpZuPixel(0), 0, 0, 0);
+        btnTagesplanAktionen.setLayoutParams(aktionsParameter);
+        btnTagesplanAktionen.setOnClickListener(v -> {
+            if (tagesplanAktionsPopup != null && tagesplanAktionsPopup.isShowing()) {
+                tagesplanAktionsPopup.dismiss();
+            }
+            zeigeTagesplanAktionsmenue(v);
+        });
         zeile.addView(tagAnsicht);
         zeile.addView(rezeptFeld);
+        zeile.addView(btnTagesplanAktionen);
         layoutTagesEintraege.addView(zeile);
         tagesEintraege.add(tagesEintrag);
     }
 
+    // Zeigt das Aktionsmenü für einen einzelnen Tagesplan-Eintrag an
+    private void zeigeTagesplanAktionsmenue(View anker) {
+        View popupView = LayoutInflater.from(this).inflate(R.layout.popup_tagesplan_aktionen, null, false);
+        PopupWindow popupWindow = new PopupWindow(popupView, ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, true);
+        popupWindow.setBackgroundDrawable(getDrawable(R.drawable.bg_popup_aktionen));
+        popupWindow.setOutsideTouchable(true);
+        popupWindow.setTouchable(true);
+        float dichte = getResources().getDisplayMetrics().density;
+        popupWindow.setElevation(8 * dichte);
+        popupWindow.setOnDismissListener(() -> {
+            if (tagesplanAktionsPopup == popupWindow) {
+                tagesplanAktionsPopup = null;
+            }
+        });
+        View neuerVorschlag = popupView.findViewById(R.id.zeileNeuerVorschlag);
+        neuerVorschlag.setOnClickListener(v -> popupWindow.dismiss());
+        tagesplanAktionsPopup = popupWindow;
+        popupWindow.showAsDropDown(anker, 0, 0, Gravity.END);
+    }
 
     // Passende Rezepte und freie Einträge für den aktuell bearbeiteten Abschnitt suchen
     private void rezeptVorschlaegeAbrufen(TagesEintrag tagesEintrag) {
@@ -560,8 +615,27 @@ public class EssensplanErstellenActivity extends AppCompatActivity {
         }
     }
 
+    // Zeigt das Aktionsmenü des Essensplans an
+    private void zeigeEssensplanAktionsmenue(View anker) {
+        View popupView = LayoutInflater.from(this).inflate(R.layout.popup_essensplan_aktionen, null, false);
+        PopupWindow popupWindow = new PopupWindow(popupView, ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, true);
+        popupWindow.setBackgroundDrawable(getDrawable(R.drawable.bg_popup_aktionen));
+        popupWindow.setOutsideTouchable(true);
+        popupWindow.setTouchable(true);
+        float dichte = getResources().getDisplayMetrics().density;
+        popupWindow.setElevation(8 * dichte);
+        popupWindow.setOnDismissListener(() -> essensplanAktionsPopup = null);
+        View vorschlagGenerieren = popupView.findViewById(R.id.zeileVorschlagGenerieren);
+        vorschlagGenerieren.setOnClickListener(v -> popupWindow.dismiss());
+        essensplanAktionsPopup = popupWindow;
+        popupWindow.showAsDropDown(anker, 0, 0, Gravity.END);
+    }
+
     @Override
     protected void onDestroy() {
+        if (tagesplanAktionsPopup != null && tagesplanAktionsPopup.isShowing()) {
+            tagesplanAktionsPopup.dismiss();
+        }
         if (datenbankExecutor != null) {
             datenbankExecutor.shutdown();
         }

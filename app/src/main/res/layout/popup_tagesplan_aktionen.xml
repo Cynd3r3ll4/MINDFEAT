@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+
+    android:layout_width="260dp"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:background="@drawable/bg_popup_aktionen"
+    android:paddingVertical="4dp">
+
+    <!-- Menüpunkt: Neuer Vorschlag -->
+    <LinearLayout
+        android:id="@+id/zeileNeuerVorschlag"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingHorizontal="8dp"
+        android:background="?attr/selectableItemBackground"
+        android:clickable="true"
+        android:focusable="true">
+
+        <ImageView
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:src="@drawable/ic_autogen_vorschlag"
+            app:tint="?attr/colorOnPrimary"
+            android:contentDescription="@null" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:text="@string/tagesplan_aktion_neuer_vorschlag"
+            style="@style/TextAppearance.Mindfeat.Label"
+            android:textColor="?attr/colorSurface" />
+
+    </LinearLayout>
+
+</LinearLayout>

@@ -303,7 +303,7 @@ public class RezeptDetailActivity extends AppCompatActivity {
     private void zeigeRezeptAktionsmenue(View anker) {
         View popupView = LayoutInflater.from(this).inflate(R.layout.popup_rezept_aktionen, null, false);
         PopupWindow popupWindow = new PopupWindow(popupView, ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, true);
-        popupWindow.setBackgroundDrawable(getDrawable(R.drawable.bg_popup_rezept_aktionen));
+        popupWindow.setBackgroundDrawable(getDrawable(R.drawable.bg_popup_aktionen));
         popupWindow.setOutsideTouchable(true);
         popupWindow.setTouchable(true);
         float dichte = getResources().getDisplayMetrics().density;
