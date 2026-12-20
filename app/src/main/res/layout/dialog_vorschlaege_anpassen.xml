@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/mindfeat_dialog_overlay"
+    android:fitsSystemWindows="false"
+    android:clickable="true"
+    android:focusable="true">
+
+    <com.google.android.material.card.MaterialCardView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:layout_marginStart="24dp"
+        android:layout_marginEnd="24dp"
+        app:cardBackgroundColor="?attr/colorSurface"
+        app:cardCornerRadius="24dp"
+        app:cardElevation="8dp"
+        app:strokeWidth="0dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="24dp"
+            android:clipChildren="false"
+            android:clipToPadding="false">
+
+            <!-- Überschrift -->
+            <TextView
+                android:id="@+id/tvVorschlaegeDialogTitel"
+                style="@style/TextAppearance.Mindfeat.SeitenTitel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:text="@string/essensplan_vorschlaege_anpassen_titel"
+                android:textColor="?attr/colorOnSurface" />
+
+            <!-- Rezeptblöcke -->
+            <LinearLayout
+                android:id="@+id/layoutVorschlagsBloecke"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:clipChildren="false"
+                android:clipToPadding="false">
+
+                <!-- Erster Rezeptblock ist fest vorhanden -->
+                <include layout="@layout/vorschlagskriterium" />
+
+            </LinearLayout>
+
+            <!-- Einmaliges Plus zum Hinzufügen weiterer Rezeptblöcke -->
+            <ImageButton
+                android:id="@+id/btnVorschlagsKriteriumHinzufuegen"
+                style="@style/Widget.Mindfeat.AktionsIconButton"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_gravity="center_horizontal"
+                android:layout_marginTop="4dp"
+                android:contentDescription="@string/alternativtext_vorschlagskriterium_hinzufuegen"
+                android:src="@drawable/ic_plus" />
+
+            <!-- Abbrechen und Erstellen -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingTop="4dp"
+                android:paddingBottom="4dp"
+                android:paddingStart="4dp"
+                android:paddingEnd="4dp"
+                android:clipChildren="false"
+                android:clipToPadding="false">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnAbbrechen"
+                    style="@style/Widget.Mindfeat.Button.Red"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="8dp"
+                    android:layout_weight="1"
+                    android:minHeight="52dp"
+                    android:paddingLeft="8dp"
+                    android:paddingRight="8dp"
+                    android:text="@string/abbrechen" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnErstellen"
+                    style="@style/Widget.Mindfeat.Button.Green"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:minHeight="52dp"
+                    android:paddingLeft="8dp"
+                    android:paddingRight="8dp"
+                    android:text="@string/essensplan_vorschlaege_erstellen" />
+
+            </LinearLayout>
+
+        </LinearLayout>
+
+    </com.google.android.material.card.MaterialCardView>
+
+</FrameLayout>

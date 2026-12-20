@@ -9,28 +9,33 @@ import android.text.InputType;
 import android.text.TextWatcher;
 import android.util.Log;
 import android.util.TypedValue;
+import android.view.ContextThemeWrapper;
 import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
 import android.widget.AutoCompleteTextView;
+import android.widget.CompoundButton;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ListPopupWindow;
 import android.widget.PopupWindow;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.widget.AppCompatAutoCompleteTextView;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.chip.Chip;
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.datepicker.CalendarConstraints;
 import com.google.android.material.datepicker.DateValidatorPointForward;
@@ -50,10 +55,13 @@ import java.util.concurrent.Executors;
 import de.mindfeat.app.MainActivity;
 import de.mindfeat.app.R;
 import de.mindfeat.app.controller.EssensplanController;
+import de.mindfeat.app.controller.RezeptController;
 import de.mindfeat.app.model.datengrundlage.ZentraleDatenbank;
 import de.mindfeat.app.model.datengrundlage.entitaeten.Essensplan;
+import de.mindfeat.app.model.datengrundlage.entitaeten.Kategorie;
 import de.mindfeat.app.model.datengrundlage.entitaeten.Rezept;
 import de.mindfeat.app.model.vermittler.EssensplanVermittler;
+import de.mindfeat.app.model.vermittler.RezeptVermittler;
 import de.mindfeat.app.view.adapter.AutocompleteVorschlagAdapter;
 import de.mindfeat.app.view.helfer.AutocompleteHelfer;
 
@@ -71,6 +79,10 @@ public class EssensplanErstellenActivity extends AppCompatActivity {
     private final List<TagesEintrag> tagesEintraege = new ArrayList<>();
     private PopupWindow essensplanAktionsPopup;
     private PopupWindow tagesplanAktionsPopup;
+    private RezeptController rezeptController;
+    private LinearLayout layoutVorschlagsBloecke;
+    private final List<String> vorhandeneKategorien = new ArrayList<>();
+    private final List<VorschlagsBlock> vorschlagsBloecke = new ArrayList<>();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -79,6 +91,8 @@ public class EssensplanErstellenActivity extends AppCompatActivity {
         setContentView(R.layout.activity_essensplan_erstellen);
         ansichtenInitialisieren();
         datenverbindungEinrichten();
+        vorschlagsDialogAnsichtenInitialisieren();
+        vorschlagsKategorienLaden();
         datumsEingabeEinrichten(tvStartDatum, true);
         datumsEingabeEinrichten(tvEndDatum, false);
         klickaktionenEinrichten();
@@ -103,6 +117,8 @@ public class EssensplanErstellenActivity extends AppCompatActivity {
         ZentraleDatenbank datenbank = ZentraleDatenbank.getInstance(getApplicationContext());
         EssensplanVermittler essensplanVermittler = new EssensplanVermittler(datenbank);
         essensplanController = new EssensplanController(essensplanVermittler, datenbankExecutor, this::runOnUiThread);
+        RezeptVermittler rezeptVermittler = new RezeptVermittler(datenbank);
+        rezeptController = new RezeptController(rezeptVermittler, datenbankExecutor, this::runOnUiThread);
     }
 
     // Klickaktionen der statischen UI-Elemente
@@ -304,7 +320,12 @@ public class EssensplanErstellenActivity extends AppCompatActivity {
         LinearLayout.LayoutParams tagParams = new LinearLayout.LayoutParams(dpZuPixel(44), dpZuPixel(44));
         tagParams.setMargins(0, 0, dpZuPixel(12), 0);
         tagAnsicht.setLayoutParams(tagParams);
-        AutoCompleteTextView rezeptEingabefeld = new AutoCompleteTextView(this, null, 0, R.style.Widget_Mindfeat_FeldEingabe) {
+        ContextThemeWrapper styledContext = new ContextThemeWrapper(
+                this,
+                R.style.Widget_Mindfeat_FeldEingabe
+        );
+        AutoCompleteTextView rezeptEingabefeld =
+                new AppCompatAutoCompleteTextView(styledContext, null, 0) {
             @Override
             public void performFiltering(CharSequence text, int keyCode) {
             }
@@ -393,7 +414,7 @@ public class EssensplanErstellenActivity extends AppCompatActivity {
         rezeptFeld.setRadius(dpZuPixel(10));
         rezeptFeld.setCardElevation(dpZuPixel(3));
         rezeptFeld.setStrokeWidth(0);
-        rezeptFeld.setCardBackgroundColor(getColor(R.color.mindfeat_beige));
+        rezeptFeld.setCardBackgroundColor(MaterialColors.getColor(this, com.google.android.material.R.attr.colorSurface, Color.WHITE));
         rezeptFeld.addView(rezeptEingabefeld, new MaterialCardView.LayoutParams(MaterialCardView.LayoutParams.MATCH_PARENT, MaterialCardView.LayoutParams.MATCH_PARENT));
         LinearLayout.LayoutParams rezeptParams = new LinearLayout.LayoutParams(0, dpZuPixel(52), 1f);
         rezeptParams.setMargins(dpZuPixel(2), dpZuPixel(4), dpZuPixel(2), dpZuPixel(4));
@@ -615,6 +636,30 @@ public class EssensplanErstellenActivity extends AppCompatActivity {
         }
     }
 
+    // Verwaltet die temporären Eingaben eines einzelnen Vorschlagsblocks
+    private static class VorschlagsBlock {
+        private final View ansicht;
+        private final TextView titel;
+        private final ImageButton btnEntfernen;
+        private final AutoCompleteTextView kategorienEingabe;
+        private final ViewGroup kategorienChips;
+        private final CompoundButton cbNachhaltig;
+        private final List<String> ausgewaehlteKategorien = new ArrayList<>();
+        private final AutocompleteVorschlagAdapter adapter;
+        private final ListPopupWindow popup;
+        private boolean kategorieWirdUebernommen = false;
+        private VorschlagsBlock(View ansicht, TextView titel, ImageButton btnEntfernen, AutoCompleteTextView kategorienEingabe, ViewGroup kategorienChips, CompoundButton cbNachhaltig, AutocompleteVorschlagAdapter adapter, ListPopupWindow popup) {
+            this.ansicht = ansicht;
+            this.titel = titel;
+            this.btnEntfernen = btnEntfernen;
+            this.kategorienEingabe = kategorienEingabe;
+            this.kategorienChips = kategorienChips;
+            this.cbNachhaltig = cbNachhaltig;
+            this.adapter = adapter;
+            this.popup = popup;
+        }
+    }
+
     // Zeigt das Aktionsmenü des Essensplans an
     private void zeigeEssensplanAktionsmenue(View anker) {
         View popupView = LayoutInflater.from(this).inflate(R.layout.popup_essensplan_aktionen, null, false);
@@ -626,15 +671,235 @@ public class EssensplanErstellenActivity extends AppCompatActivity {
         popupWindow.setElevation(8 * dichte);
         popupWindow.setOnDismissListener(() -> essensplanAktionsPopup = null);
         View vorschlagGenerieren = popupView.findViewById(R.id.zeileVorschlagGenerieren);
-        vorschlagGenerieren.setOnClickListener(v -> popupWindow.dismiss());
+        vorschlagGenerieren.setOnClickListener(v -> {popupWindow.dismiss();vorschlagsDialogOeffnen();});
         essensplanAktionsPopup = popupWindow;
         popupWindow.showAsDropDown(anker, 0, 0, Gravity.END);
+    }
+
+    // Verknüpft den Vorschlagsdialog und initialisiert den festen ersten Rezeptblock
+    private void vorschlagsDialogAnsichtenInitialisieren() {
+        View dialog = findViewById(R.id.layoutVorschlaegeDialog);
+        layoutVorschlagsBloecke = dialog.findViewById(R.id.layoutVorschlagsBloecke);
+        layoutVorschlagsBloecke.setClipChildren(false);
+        layoutVorschlagsBloecke.setClipToPadding(false);
+        View ersterBlock = layoutVorschlagsBloecke.getChildAt(0);
+        if (ersterBlock != null) {
+            vorschlagsBlockEinrichten(ersterBlock, false);
+        }
+        dialog.findViewById(R.id.btnVorschlagsKriteriumHinzufuegen).setOnClickListener(v -> vorschlagsBlockHinzufuegen());
+        dialog.findViewById(R.id.btnAbbrechen).setOnClickListener(v -> vorschlagsDialogSchliessen());
+    }
+
+    // Lädt alle bereits vorhandenen Kategorien aus Room
+    private void vorschlagsKategorienLaden() {
+        rezeptController.alleKategorienAbrufen(new RezeptController.Callback<>() {
+                    @Override
+                    public void beiErfolg(List<Kategorie> kategorien) {
+                        if (isFinishing() || isDestroyed()) {
+                            return;
+                        }
+                        vorhandeneKategorien.clear();
+                        if (kategorien != null) {
+                            for (Kategorie kategorie : kategorien) {
+                                if (kategorie != null && kategorie.getName() != null && !kategorie.getName().trim().isEmpty()) {
+                                    vorhandeneKategorien.add(kategorie.getName());
+                                }
+                            }
+                        }
+                    }
+                    @Override
+                    public void beiFehler(Exception exception) {
+                        Log.e("MINDFEAT_KATEGORIEN", "Die vorhandenen Kategorien konnten nicht geladen werden.", exception);
+                    }
+                }
+        );
+    }
+
+    // Aktualisiert die Kategorie-Vorschläge für den jeweiligen Rezeptblock
+    private void kategorienVorschlaegeAktualisieren(VorschlagsBlock block) {
+        String suchtext = block.kategorienEingabe.getText().toString().trim();
+        block.adapter.clear();
+        if (suchtext.isEmpty()) {
+            block.popup.dismiss();
+            return;
+        }
+        for (String kategorie : vorhandeneKategorien) {
+            boolean passtZurSuche = kategorie.toLowerCase(Locale.ROOT).contains(suchtext.toLowerCase(Locale.ROOT));
+            boolean bereitsAusgewaehlt = kategorieIstAusgewaehlt(block, kategorie);
+            if (passtZurSuche && !bereitsAusgewaehlt) {
+                block.adapter.add(kategorie);
+            }
+        }
+        block.adapter.notifyDataSetChanged();
+        if (block.adapter.getCount() > 0 && block.kategorienEingabe.hasFocus()) {
+            int feldBreite = block.kategorienEingabe.getWidth();
+            if (feldBreite > 0) {
+                block.popup.setWidth(feldBreite);
+            }
+            block.popup.show();
+        } else {
+            block.popup.dismiss();
+        }
+    }
+
+    // Prüft die Kategorieauswahl innerhalb eines einzelnen Rezeptblocks
+    private boolean kategorieIstAusgewaehlt(VorschlagsBlock block, String kategorie) {
+        for (String ausgewaehlt : block.ausgewaehlteKategorien) {
+            if (ausgewaehlt.equalsIgnoreCase(kategorie)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Übernimmt eine Kategorie für einen bestimmten Rezeptblock
+    private void kategorieAuswaehlen(VorschlagsBlock block, String kategorie) {
+        if (kategorieIstAusgewaehlt(block, kategorie)) {
+            return;
+        }
+        block.ausgewaehlteKategorien.add(kategorie);
+        kategorieChipHinzufuegen(block, kategorie);
+        block.kategorieWirdUebernommen = true;
+        block.kategorienEingabe.setText("", false);
+        block.kategorieWirdUebernommen = false;
+        block.popup.dismiss();
+    }
+
+    // Erzeugt einen Kategorie-Chip im Stil der Rezeptdetailansicht
+    private void kategorieChipHinzufuegen(VorschlagsBlock block, String kategorie) {
+        Chip chip = new Chip(this);
+        chip.setText(kategorie);
+        chip.setTextAppearance(R.style.TextAppearance_Mindfeat_Body);
+        int primaerFarbe = MaterialColors.getColor(this, R.attr.colorPrimary, Color.WHITE);
+        int textFarbe = MaterialColors.getColor(this, R.attr.colorOnPrimary, Color.BLACK);
+        chip.setChipBackgroundColor(ColorStateList.valueOf(primaerFarbe));
+        chip.setTextColor(textFarbe);
+        chip.setChipStrokeWidth(0f);
+        chip.setChipCornerRadius(dpZuPixel(50));
+        chip.setChipMinHeight(dpZuPixel(36));
+        chip.setChipStartPadding(dpZuPixel(8));
+        chip.setChipEndPadding(dpZuPixel(8));
+        chip.setEnsureMinTouchTargetSize(false);
+        chip.setCloseIconVisible(true);
+        chip.setCloseIconTint(ColorStateList.valueOf(textFarbe));
+        chip.setOnCloseIconClickListener(v -> {
+            block.ausgewaehlteKategorien.remove(kategorie);
+            block.kategorienChips.removeView(chip);
+        });
+        block.kategorienChips.addView(chip);
+    }
+
+    // Öffnet den Dialog zur Anpassung der Vorschläge
+    private void vorschlagsDialogOeffnen() {
+        View dialog = findViewById(R.id.layoutVorschlaegeDialog);
+        dialog.setVisibility(View.VISIBLE);
+    }
+
+    // Schließt den Dialog und verwirft alle temporären Kriterien
+    private void vorschlagsDialogSchliessen() {
+        for (int i = vorschlagsBloecke.size() - 1; i > 0; i--) {
+            VorschlagsBlock block = vorschlagsBloecke.get(i);
+            block.popup.dismiss();
+            layoutVorschlagsBloecke.removeView(block.ansicht);
+            vorschlagsBloecke.remove(i);
+        }
+        if (!vorschlagsBloecke.isEmpty()) {
+            VorschlagsBlock ersterBlock = vorschlagsBloecke.get(0);
+            ersterBlock.popup.dismiss();
+            ersterBlock.kategorieWirdUebernommen = true;
+            ersterBlock.kategorienEingabe.setText("", false);
+            ersterBlock.kategorieWirdUebernommen = false;
+            ersterBlock.ausgewaehlteKategorien.clear();
+            ersterBlock.kategorienChips.removeAllViews();
+            ersterBlock.cbNachhaltig.setChecked(false);
+            ersterBlock.btnEntfernen.setVisibility(View.GONE);
+        }
+        vorschlagsBloeckeNummerieren();
+        findViewById(R.id.layoutVorschlaegeDialog).setVisibility(View.GONE);
+    }
+
+    // Richtet die Eingabeelemente und Kategorieauswahl eines Rezeptblocks ein
+    private void vorschlagsBlockEinrichten(View blockAnsicht, boolean entfernbar) {
+        TextView titel = blockAnsicht.findViewById(R.id.tvVorschlagsKriteriumTitel);
+        ImageButton btnEntfernen = blockAnsicht.findViewById(R.id.btnVorschlagsKriteriumEntfernen);
+        AutoCompleteTextView kategorienEingabe = blockAnsicht.findViewById(R.id.etVorschlagsKategorien);
+        ViewGroup kategorienChips = blockAnsicht.findViewById(R.id.cgVorschlagsKategorien);
+        CompoundButton cbNachhaltig = blockAnsicht.findViewById(R.id.cbNachhaltig);
+        kategorienChips.setClipChildren(false);
+        kategorienChips.setClipToPadding(false);
+        AutocompleteVorschlagAdapter adapter = new AutocompleteVorschlagAdapter(this, new ArrayList<>());
+        ListPopupWindow popup = new ListPopupWindow(this);
+        popup.setAnchorView(kategorienEingabe);
+        popup.setAdapter(adapter);
+        popup.setModal(true);
+        popup.setHeight(ListPopupWindow.WRAP_CONTENT);
+        popup.setBackgroundDrawable(androidx.appcompat.content.res.AppCompatResources.getDrawable(this, R.drawable.bg_autocomplete_vorschlag));
+        AutocompleteHelfer.dropdownEinrichten(kategorienEingabe);
+        VorschlagsBlock block = new VorschlagsBlock(blockAnsicht, titel, btnEntfernen, kategorienEingabe, kategorienChips, cbNachhaltig, adapter, popup);
+        vorschlagsBloecke.add(block);
+        btnEntfernen.setVisibility(entfernbar ? View.VISIBLE : View.GONE);
+        btnEntfernen.setOnClickListener(v -> vorschlagsBlockEntfernen(block));
+        popup.setOnItemClickListener((parent, view, position, id) -> {
+            String ausgewaehlteKategorie = adapter.getItem(position);
+            if (ausgewaehlteKategorie != null) {
+                kategorieAuswaehlen(block, ausgewaehlteKategorie);
+            }
+        });
+        kategorienEingabe.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(
+                    CharSequence s, int start, int count, int after) {
+            }
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+                if (!block.kategorieWirdUebernommen) {
+                    kategorienVorschlaegeAktualisieren(block);
+                }
+            }
+            @Override
+            public void afterTextChanged(Editable editable) {
+            }
+        });
+        vorschlagsBloeckeNummerieren();
+    }
+
+    // Fügt einen weiteren Rezeptblock hinzu
+    private void vorschlagsBlockHinzufuegen() {
+        View neuerBlock = LayoutInflater.from(this).inflate(R.layout.vorschlagskriterium, layoutVorschlagsBloecke, false);
+        layoutVorschlagsBloecke.addView(neuerBlock);
+        vorschlagsBlockEinrichten(neuerBlock, true);
+    }
+
+    // Entfernt einen zusätzlichen Rezeptblock
+    private void vorschlagsBlockEntfernen(VorschlagsBlock block) {
+        if (vorschlagsBloecke.indexOf(block) == 0) {
+            return;
+        }
+        block.popup.dismiss();
+        layoutVorschlagsBloecke.removeView(block.ansicht);
+        vorschlagsBloecke.remove(block);
+        vorschlagsBloeckeNummerieren();
+    }
+
+    // Aktualisiert die Nummerierung aller Rezeptblöcke
+    private void vorschlagsBloeckeNummerieren() {
+        for (int i = 0; i < vorschlagsBloecke.size(); i++) {
+            vorschlagsBloecke.get(i).titel.setText("Rezept " + (i + 1));
+        }
     }
 
     @Override
     protected void onDestroy() {
         if (tagesplanAktionsPopup != null && tagesplanAktionsPopup.isShowing()) {
             tagesplanAktionsPopup.dismiss();
+        }
+        if (essensplanAktionsPopup != null && essensplanAktionsPopup.isShowing()) {
+            essensplanAktionsPopup.dismiss();
+        }
+        for (VorschlagsBlock block : vorschlagsBloecke) {
+            if (block.popup != null && block.popup.isShowing()) {
+                block.popup.dismiss();
+            }
         }
         if (datenbankExecutor != null) {
             datenbankExecutor.shutdown();

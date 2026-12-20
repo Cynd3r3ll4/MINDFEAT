@@ -113,4 +113,10 @@
     <string name="essensplan_samstag">Sa</string>
     <string name="essensplan_sonntag">So</string>
 
+    <string name="essensplan_vorschlaege_anpassen_titel">Vorschläge anpassen</string>
+    <string name="essensplan_vorschlaege_nachhaltig">Nachhaltig</string>
+    <string name="essensplan_vorschlaege_erstellen">Erstellen</string>
+    <string name="alternativtext_vorschlagskriterium_hinzufuegen">Kriterien für ein weiteres Rezept hinzufügen</string>
+    <string name="alternativtext_vorschlagskriterium_entfernen">Kriterien für ein weiteres Rezept entfernen</string>
+
 </resources>

@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:layout_marginTop="12dp"
+    android:clipChildren="false"
+    android:clipToPadding="false">
+
+    <!-- Überschrift und Entfernen-Schaltfläche -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/tvVorschlagsKriteriumTitel"
+            style="@style/TextAppearance.Mindfeat.Label"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/kategorie"
+            android:textColor="?attr/colorOnSurface" />
+
+        <ImageButton
+            android:id="@+id/btnVorschlagsKriteriumEntfernen"
+            style="@style/Widget.Mindfeat.AktionsIconButton"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:contentDescription="@string/alternativtext_vorschlagskriterium_entfernen"
+            android:src="@drawable/ic_schliessen"
+            android:visibility="gone" />
+
+    </LinearLayout>
+
+    <!-- Kategorie-Eingabe -->
+    <com.google.android.material.card.MaterialCardView
+        style="@style/Widget.Mindfeat.FeldContainer"
+        android:layout_width="match_parent"
+        android:layout_height="52dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginBottom="4dp">
+
+        <androidx.appcompat.widget.AppCompatAutoCompleteTextView
+            android:id="@+id/etVorschlagsKategorien"
+            style="@style/Widget.Mindfeat.FeldEingabe"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:hint="@string/rezept_kategorie_beispiel"
+            android:inputType="textCapSentences"
+            android:singleLine="true"
+            android:completionThreshold="1" />
+
+    </com.google.android.material.card.MaterialCardView>
+
+    <!-- Ausgewählte Kategorien -->
+    <com.google.android.material.chip.ChipGroup
+        android:id="@+id/cgVorschlagsKategorien"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        app:chipSpacingHorizontal="8dp"
+        app:chipSpacingVertical="8dp" />
+
+    <!-- Nachhaltigkeit -->
+    <com.google.android.material.checkbox.MaterialCheckBox
+        android:id="@+id/cbNachhaltig"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:button="@drawable/selector_nachhaltigkeit"
+        android:buttonTint="@null"
+        android:text="@string/essensplan_vorschlaege_nachhaltig"
+        android:textAppearance="@style/TextAppearance.Mindfeat.Body"
+        android:textColor="?attr/colorOnSurface" />
+
+</LinearLayout>
