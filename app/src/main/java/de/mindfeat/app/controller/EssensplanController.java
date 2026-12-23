@@ -82,6 +82,15 @@ public class EssensplanController {
         ausfuehren(() -> essensplanVermittler.zufaelligenVorschlagErmitteln(essensplanId, kategorieIds, nachhaltigkeitAktiviert), callback);
     }
 
+    // Rezeptvorschläge für alle Tage und unabhängigen Vorschlagsblöcke ermitteln
+    public void vorschlaegeFuerZeitraumErmitteln(List<List<Integer>> kategorienProBlock, List<Boolean> nachhaltigkeitProBlock, List<List<String>> vorhandeneTitelProTag, Callback<List<List<String>>> callback) {
+        ausfuehren(() -> essensplanVermittler.vorschlaegeFuerZeitraumErmitteln(kategorienProBlock, nachhaltigkeitProBlock, vorhandeneTitelProTag), callback);
+    }
+    // Rezeptvorschläge für einen einzelnen Tag ermitteln
+    public void vorschlaegeFuerTagErmitteln(List<List<Integer>> kategorienProBlock, List<Boolean> nachhaltigkeitProBlock, List<String> vorhandeneTitelAmTag, List<String> alleVorhandenenTitel, Callback<List<List<String>>> callback) {
+        ausfuehren(() -> essensplanVermittler.vorschlaegeFuerTagErmitteln(kategorienProBlock, nachhaltigkeitProBlock, vorhandeneTitelAmTag, alleVorhandenenTitel), callback);
+    }
+
     // Die Portionsanzahl eines Essensplaneintrags ändern
     public void portionenAendern(int eintragId, int portionen, Callback<Void> callback) {
         ausfuehren(() -> {essensplanVermittler.portionenAendern(eintragId, portionen);return null;}, callback);

@@ -16,6 +16,7 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.ThreadLocalRandom;
 
 public class EssensplanVermittler {
 
@@ -223,6 +224,203 @@ public class EssensplanVermittler {
             return null;
         }
         return vorschlaege.get(0);
+    }
+
+    // Vorschläge für den gesamten Zeitraum anhand der unabhängigen Blöcke generieren
+    public List<List<String>> vorschlaegeFuerZeitraumErmitteln(
+            List<List<Integer>> kategorienProBlock,
+            List<Boolean> nachhaltigkeitProBlock,
+            List<List<String>> vorhandeneTitelProTag) {
+
+        return vorschlaegeInternErmitteln(
+                kategorienProBlock,
+                nachhaltigkeitProBlock,
+                vorhandeneTitelProTag,
+                null
+        );
+    }
+
+
+    // Vorschläge für einen einzelnen Tag anhand der unabhängigen Blöcke generieren
+    public List<List<String>> vorschlaegeFuerTagErmitteln(
+            List<List<Integer>> kategorienProBlock,
+            List<Boolean> nachhaltigkeitProBlock,
+            List<String> vorhandeneTitelAmTag,
+            List<String> alleVorhandenenTitel) {
+
+        List<List<String>> vorhandeneTitelProTag = new ArrayList<>();
+
+        vorhandeneTitelProTag.add(
+                vorhandeneTitelAmTag == null
+                        ? new ArrayList<>()
+                        : new ArrayList<>(vorhandeneTitelAmTag)
+        );
+
+        List<List<String>> ergebnis = vorschlaegeInternErmitteln(
+                kategorienProBlock,
+                nachhaltigkeitProBlock,
+                vorhandeneTitelProTag,
+                alleVorhandenenTitel
+        );
+
+        return ergebnis;
+    }
+
+
+    // Gemeinsame Vorschlagslogik für Zeitraum- und Tagesgenerierung
+    private List<List<String>> vorschlaegeInternErmitteln(List<List<Integer>> kategorienProBlock, List<Boolean> nachhaltigkeitProBlock, List<List<String>> vorhandeneTitelProTag, List<String> nachhaltigkeitsStartTitel) {
+        if (kategorienProBlock == null || nachhaltigkeitProBlock == null || vorhandeneTitelProTag == null || kategorienProBlock.size() != nachhaltigkeitProBlock.size()) {
+            throw new IllegalArgumentException("Die Vorschlagskriterien sind unvollständig.");
+        }
+        int blockAnzahl = kategorienProBlock.size();
+        List<RezeptVermittler.RezeptDetails> alleRezeptDetails = new ArrayList<>();
+        for (Rezept rezept : rezeptVermittler.alleAbrufen()) {
+            RezeptVermittler.RezeptDetails details = rezeptVermittler.nachIdMitDetailsAbrufen(rezept.getId());
+            if (details != null) {
+                alleRezeptDetails.add(details);
+            }
+        }
+        java.util.Map<String, RezeptVermittler.RezeptDetails> rezepteNachTitel = new java.util.HashMap<>();
+        for (RezeptVermittler.RezeptDetails details : alleRezeptDetails) {
+            String titel = details.getRezept().getTitel();
+            if (titel != null) {
+                rezepteNachTitel.put(titel.trim().toLowerCase(java.util.Locale.ROOT), details);
+            }
+        }
+        List<List<String>> ergebnis = new ArrayList<>();
+        for (List<String> vorhandeneTitel : vorhandeneTitelProTag) {
+            List<String> tagesErgebnis = new ArrayList<>();
+            if (vorhandeneTitel != null) {
+                for (String titel : vorhandeneTitel) {
+                    tagesErgebnis.add(titel == null ? "" : titel.trim());
+                }
+            }
+            while (tagesErgebnis.size() < blockAnzahl) {
+                tagesErgebnis.add("");
+            }
+            ergebnis.add(tagesErgebnis);
+        }
+        boolean[] blockAbgebrochenProTag = new boolean[ergebnis.size()];
+        for (int blockIndex = 0; blockIndex < blockAnzahl; blockIndex++) {
+            List<Integer> kategorien = kategorienProBlock.get(blockIndex);
+            boolean nachhaltigkeitAktiv = Boolean.TRUE.equals(nachhaltigkeitProBlock.get(blockIndex));
+            Set<Integer> verwendeteZutaten = new HashSet<>();
+            if (nachhaltigkeitAktiv && nachhaltigkeitsStartTitel != null) {
+                for (String titel : nachhaltigkeitsStartTitel) {
+                    if (titel == null || titel.trim().isEmpty()) {
+                        continue;
+                    }
+                    RezeptVermittler.RezeptDetails vorhandenesRezept = rezepteNachTitel.get(titel.trim().toLowerCase(java.util.Locale.ROOT));
+                    if (vorhandenesRezept != null) {
+                        zutatenZumPoolHinzufuegen(vorhandenesRezept, verwendeteZutaten);
+                    }
+                }
+            }
+            for (int tagIndex = 0; tagIndex < ergebnis.size(); tagIndex++) {
+                List<String> tagesErgebnis = ergebnis.get(tagIndex);
+                String vorhandenerTitel = tagesErgebnis.get(blockIndex);
+                if (vorhandenerTitel != null && !vorhandenerTitel.trim().isEmpty()) {
+                    if (nachhaltigkeitAktiv && nachhaltigkeitsStartTitel == null) {
+                        RezeptVermittler.RezeptDetails vorhandenesRezept = rezepteNachTitel.get(vorhandenerTitel.trim().toLowerCase(java.util.Locale.ROOT));
+                        if (vorhandenesRezept != null) {
+                            zutatenZumPoolHinzufuegen(vorhandenesRezept, verwendeteZutaten);
+                        }
+                    }
+                    continue;
+                }
+                if (blockAbgebrochenProTag[tagIndex]) {
+                    continue;
+                }
+                Set<Integer> ausgewaehlteKategorien = new HashSet<>();
+                if (kategorien != null) {
+                    for (Integer kategorieId : kategorien) {
+                        if (kategorieId != null && kategorieId > 0) {
+                            ausgewaehlteKategorien.add(kategorieId);
+                        }
+                    }
+                }
+                List<RezeptVermittler.RezeptDetails> passendeRezepte = new ArrayList<>();
+                for (RezeptVermittler.RezeptDetails rezeptDetails : alleRezeptDetails) {
+                    boolean kategorieErfuellt = ausgewaehlteKategorien.isEmpty() || hatEineKategorie(rezeptDetails, ausgewaehlteKategorien);
+                    if (kategorieErfuellt) {
+                        passendeRezepte.add(rezeptDetails);
+                    }
+                }
+                if (passendeRezepte.isEmpty()) {
+                    blockAbgebrochenProTag[tagIndex] = true;
+                    continue;
+                }
+                RezeptVermittler.RezeptDetails ausgewaehltesRezept;
+                if (nachhaltigkeitAktiv) {
+                    ausgewaehltesRezept = nachhaltigenZufallsvorschlagErmitteln(passendeRezepte, verwendeteZutaten);
+                } else {
+                    ausgewaehltesRezept = zufaelligenVorschlagAuswaehlen(passendeRezepte);
+                }
+                if (ausgewaehltesRezept != null) {
+                    tagesErgebnis.set(blockIndex, ausgewaehltesRezept.getRezept().getTitel());
+                    if (nachhaltigkeitAktiv) {
+                        zutatenZumPoolHinzufuegen(ausgewaehltesRezept, verwendeteZutaten);
+                    }
+                } else {
+                    blockAbgebrochenProTag[tagIndex] = true;
+                }
+            }
+        }
+        return ergebnis;
+    }
+
+    // Einen zufälligen Vorschlag aus einer Liste auswählen
+    private RezeptVermittler.RezeptDetails zufaelligenVorschlagAuswaehlen(List<RezeptVermittler.RezeptDetails> rezepte) {
+        if (rezepte == null || rezepte.isEmpty()) {
+            return null;
+        }
+        return rezepte.get(ThreadLocalRandom.current().nextInt(rezepte.size()));
+    }
+
+    // Nachhaltigen Vorschlag bevorzugen, aber andere Rezepte nicht ausschließen
+    private RezeptVermittler.RezeptDetails nachhaltigenZufallsvorschlagErmitteln(List<RezeptVermittler.RezeptDetails> rezepte, Set<Integer> verwendeteZutaten) {
+        if (rezepte == null || rezepte.isEmpty()) {
+            return null;
+        }
+        if (verwendeteZutaten == null || verwendeteZutaten.isEmpty()) {
+            return zufaelligenVorschlagAuswaehlen(rezepte);
+        }
+        int gesamtGewicht = 0;
+        List<Integer> gewichte = new ArrayList<>();
+        for (RezeptVermittler.RezeptDetails rezept : rezepte) {
+            int ueberschneidungen = gemeinsameZutatenZaehlen(rezept, verwendeteZutaten);
+            // Ohne Überschneidung: Gewicht 1
+            // Mit Überschneidung: Gewicht 3, 5 oder maximal 7
+            int gewicht = 1 + Math.min(ueberschneidungen, 3) * 2;
+            gewichte.add(gewicht);
+            gesamtGewicht += gewicht;
+        }
+        int zufallswert = ThreadLocalRandom.current().nextInt(gesamtGewicht);
+        for (int i = 0; i < rezepte.size(); i++) {
+            zufallswert -= gewichte.get(i);
+            if (zufallswert < 0) {
+                return rezepte.get(i);
+            }
+        }
+        return rezepte.get(rezepte.size() - 1);
+    }
+
+    // Anzahl unterschiedlicher gemeinsamer Zutaten ermitteln
+    private int gemeinsameZutatenZaehlen(RezeptVermittler.RezeptDetails rezeptDetails, Set<Integer> verwendeteZutaten) {
+        Set<Integer> gemeinsameZutaten = new HashSet<>();
+        for (RezeptZutat rezeptZutat : rezeptDetails.getRezeptZutaten()) {
+            if (verwendeteZutaten.contains(rezeptZutat.getZutatId())) {
+                gemeinsameZutaten.add(rezeptZutat.getZutatId());
+            }
+        }
+        return gemeinsameZutaten.size();
+    }
+
+    // Zutaten eines Rezepts zum Zutatenpool eines Blocks hinzufügen
+    private void zutatenZumPoolHinzufuegen(RezeptVermittler.RezeptDetails rezeptDetails, Set<Integer> verwendeteZutaten) {
+        for (RezeptZutat rezeptZutat : rezeptDetails.getRezeptZutaten()) {
+            verwendeteZutaten.add(rezeptZutat.getZutatId());
+        }
     }
 
     // Ein Rezept mit min. einer Kategorie (mehrere werden mit ODER verknüpft)

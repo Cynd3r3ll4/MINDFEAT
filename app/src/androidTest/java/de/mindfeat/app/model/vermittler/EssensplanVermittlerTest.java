@@ -61,14 +61,18 @@ public class EssensplanVermittlerTest {
         return (int) essensplanVermittler.anlegen(essensplan);
     }
 
-    // Hilfsmethode: ein einfaches Rezept ohne optionale Angaben anlegen
+    // Hilfsmethode: ein einfaches vollständiges Rezept anlegen
     private int rezeptAnlegen(String titel) {
+        List<RezeptVermittler.ZutatAngabe> zutaten = Collections.singletonList(new RezeptVermittler.ZutatAngabe("Testzutat", 1, "Stück"));
         Rezept rezept = new Rezept(titel, null, 2);
-        return rezeptVermittler.anlegen(rezept, Collections.emptyList(), Collections.emptyList(), Collections.emptyList());
+        return rezeptVermittler.anlegen(rezept, zutaten, Collections.emptyList(), Collections.emptyList());
     }
 
     // Hilfsmethode: ein Rezept mit Zutaten und Kategorien anlegen
     private int rezeptAnlegen(String titel, List<RezeptVermittler.ZutatAngabe> zutaten, List<String> kategorien) {
+        if (zutaten == null || zutaten.isEmpty()) {
+            zutaten = Collections.singletonList(new RezeptVermittler.ZutatAngabe("Testzutat", 1, "Stück"));
+        }
         Rezept rezept = new Rezept(titel, null, 2);
         return rezeptVermittler.anlegen(rezept, zutaten, kategorien, Collections.emptyList());
     }
@@ -318,5 +322,65 @@ public class EssensplanVermittlerTest {
         essensplanVermittler.portionenAendern((int) eintragId, 4);
         eintrag = inhaltEssensplanDAO.nachIdAbrufen((int) eintragId);
         assertEquals(4, eintrag.getPortionen());
+    }
+
+    // Die Vorschlagsblöcke verwenden ihre Kategorien unabhängig voneinander
+    @Test
+    public void vorschlagsbloeckeVerwendenUnabhaengigeKategorien() {
+        int essensplanId = essensplanAnlegen();
+        rezeptAnlegen("Haferflocken", Collections.emptyList(), Collections.singletonList("Frühstück"));
+        rezeptAnlegen("Kartoffelsuppe", Collections.emptyList(), Collections.singletonList("Mittagessen"));
+        int fruehstueckId = kategorieDAO.nachNameAbrufen("Frühstück").getId();
+        int mittagessenId = kategorieDAO.nachNameAbrufen("Mittagessen").getId();
+        List<List<Integer>> kategorienProBlock = Arrays.asList(Collections.singletonList(fruehstueckId), Collections.singletonList(mittagessenId));
+        List<Boolean> nachhaltigkeitProBlock = Arrays.asList(true, false);
+        List<List<String>> vorhandeneTitelProTag = Arrays.asList(Collections.emptyList(), Collections.emptyList());
+        List<List<String>> ergebnis = essensplanVermittler.vorschlaegeFuerZeitraumErmitteln(kategorienProBlock, nachhaltigkeitProBlock, vorhandeneTitelProTag);
+        assertEquals(2, ergebnis.size());
+        assertEquals("Haferflocken", ergebnis.get(0).get(0));
+        assertEquals("Haferflocken", ergebnis.get(1).get(0));
+        assertEquals("Kartoffelsuppe", ergebnis.get(0).get(1));
+        assertEquals("Kartoffelsuppe", ergebnis.get(1).get(1));
+    }
+
+    // Der erste nachhaltige Vorschlag funktioniert auch ohne vorherige Zutaten
+    @Test
+    public void ersterNachhaltigerVorschlagWirdAuchOhneZutatenbasisErstellt() {
+        essensplanAnlegen();
+        rezeptAnlegen("Kartoffelsuppe", Collections.singletonList(new RezeptVermittler.ZutatAngabe("Kartoffeln", 500, "g")), Collections.emptyList());
+        List<List<Integer>> kategorienProBlock = Collections.singletonList(Collections.emptyList());
+        List<Boolean> nachhaltigkeitProBlock = Collections.singletonList(true);
+        List<List<String>> vorhandeneTitelProTag = Arrays.asList(Collections.emptyList(), Collections.emptyList());
+        List<List<String>> ergebnis = essensplanVermittler.vorschlaegeFuerZeitraumErmitteln(kategorienProBlock, nachhaltigkeitProBlock, vorhandeneTitelProTag);
+        assertEquals(2, ergebnis.size());
+        assertEquals("Kartoffelsuppe", ergebnis.get(0).get(0));
+        assertEquals("Kartoffelsuppe", ergebnis.get(1).get(0));
+    }
+
+    // Bereits vorhandene manuelle Eingaben bleiben erhalten
+    @Test
+    public void vorhandeneEintraegeWerdenNichtUeberschrieben() {
+        essensplanAnlegen();
+        rezeptAnlegen("Manuell eingetragenes Gericht");
+        rezeptAnlegen("Neues Gericht");
+        List<List<Integer>> kategorienProBlock = Collections.singletonList(Collections.emptyList());
+        List<Boolean> nachhaltigkeitProBlock = Collections.singletonList(false);
+        List<List<String>> vorhandeneTitelProTag = Collections.singletonList(Collections.singletonList("Manuell eingetragenes Gericht"));
+        List<List<String>> ergebnis = essensplanVermittler.vorschlaegeFuerZeitraumErmitteln(kategorienProBlock, nachhaltigkeitProBlock, vorhandeneTitelProTag);
+        assertEquals("Manuell eingetragenes Gericht", ergebnis.get(0).get(0));
+    }
+
+    // Nachhaltigkeit schließt Rezepte ohne gemeinsame Zutaten nicht aus
+    @Test
+    public void nachhaltigkeitSchliesstRezepteOhneGemeinsameZutatenNichtAus() {
+        essensplanAnlegen();
+        rezeptAnlegen("Kartoffelsuppe", Collections.singletonList(new RezeptVermittler.ZutatAngabe("Kartoffeln", 500, "g")), Collections.emptyList());
+        rezeptAnlegen("Gulasch", Collections.singletonList(new RezeptVermittler.ZutatAngabe("Zwiebeln", 300, "g")), Collections.singletonList("Hauptgericht"));
+        int hauptgerichtId = kategorieDAO.nachNameAbrufen("Hauptgericht").getId();
+        List<List<Integer>> kategorienProBlock = Collections.singletonList(Collections.singletonList(hauptgerichtId));
+        List<Boolean> nachhaltigkeitProBlock = Collections.singletonList(true);
+        List<List<String>> vorhandeneTitelProTag = Arrays.asList(Collections.singletonList("Kartoffelsuppe"), Collections.emptyList());
+        List<List<String>> ergebnis = essensplanVermittler.vorschlaegeFuerZeitraumErmitteln(kategorienProBlock, nachhaltigkeitProBlock, vorhandeneTitelProTag);
+        assertEquals("Gulasch", ergebnis.get(1).get(0));
     }
 }

@@ -47,8 +47,10 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -83,6 +85,8 @@ public class EssensplanErstellenActivity extends AppCompatActivity {
     private LinearLayout layoutVorschlagsBloecke;
     private final List<String> vorhandeneKategorien = new ArrayList<>();
     private final List<VorschlagsBlock> vorschlagsBloecke = new ArrayList<>();
+    private final Map<String, Integer> kategorienIds = new HashMap<>();
+    private LocalDate zielDatumVorschlagsGenerierung;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -435,7 +439,7 @@ public class EssensplanErstellenActivity extends AppCompatActivity {
             if (tagesplanAktionsPopup != null && tagesplanAktionsPopup.isShowing()) {
                 tagesplanAktionsPopup.dismiss();
             }
-            zeigeTagesplanAktionsmenue(v);
+            zeigeTagesplanAktionsmenue(v, tagesEintrag);
         });
         zeile.addView(tagAnsicht);
         zeile.addView(rezeptFeld);
@@ -445,7 +449,7 @@ public class EssensplanErstellenActivity extends AppCompatActivity {
     }
 
     // Zeigt das Aktionsmenü für einen einzelnen Tagesplan-Eintrag an
-    private void zeigeTagesplanAktionsmenue(View anker) {
+    private void zeigeTagesplanAktionsmenue(View anker, TagesEintrag tagesEintrag) {
         View popupView = LayoutInflater.from(this).inflate(R.layout.popup_tagesplan_aktionen, null, false);
         PopupWindow popupWindow = new PopupWindow(popupView, ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, true);
         popupWindow.setBackgroundDrawable(getDrawable(R.drawable.bg_popup_aktionen));
@@ -459,7 +463,11 @@ public class EssensplanErstellenActivity extends AppCompatActivity {
             }
         });
         View neuerVorschlag = popupView.findViewById(R.id.zeileNeuerVorschlag);
-        neuerVorschlag.setOnClickListener(v -> popupWindow.dismiss());
+        neuerVorschlag.setOnClickListener(v -> {
+            popupWindow.dismiss();
+            zielDatumVorschlagsGenerierung = tagesEintrag.datum;
+            vorschlagsDialogOeffnen();
+        });
         tagesplanAktionsPopup = popupWindow;
         popupWindow.showAsDropDown(anker, 0, 0, Gravity.END);
     }
@@ -671,7 +679,11 @@ public class EssensplanErstellenActivity extends AppCompatActivity {
         popupWindow.setElevation(8 * dichte);
         popupWindow.setOnDismissListener(() -> essensplanAktionsPopup = null);
         View vorschlagGenerieren = popupView.findViewById(R.id.zeileVorschlagGenerieren);
-        vorschlagGenerieren.setOnClickListener(v -> {popupWindow.dismiss();vorschlagsDialogOeffnen();});
+        vorschlagGenerieren.setOnClickListener(v -> {
+            popupWindow.dismiss();
+            zielDatumVorschlagsGenerierung = null;
+            vorschlagsDialogOeffnen();
+        });
         essensplanAktionsPopup = popupWindow;
         popupWindow.showAsDropDown(anker, 0, 0, Gravity.END);
     }
@@ -688,31 +700,161 @@ public class EssensplanErstellenActivity extends AppCompatActivity {
         }
         dialog.findViewById(R.id.btnVorschlagsKriteriumHinzufuegen).setOnClickListener(v -> vorschlagsBlockHinzufuegen());
         dialog.findViewById(R.id.btnAbbrechen).setOnClickListener(v -> vorschlagsDialogSchliessen());
+        dialog.findViewById(R.id.btnErstellen).setOnClickListener(v -> vorschlaegeGenerieren());
     }
 
-    // Lädt alle bereits vorhandenen Kategorien aus Room
-    private void vorschlagsKategorienLaden() {
-        rezeptController.alleKategorienAbrufen(new RezeptController.Callback<>() {
+    // Liest die Kriterien aus und generiert Vorschläge für den gesamten Zeitraum oder einen einzelnen Tag
+    private void vorschlaegeGenerieren() {
+        LocalDate zielDatum = zielDatumVorschlagsGenerierung;
+        if (tagesEintraege.isEmpty()) {
+            Toast.makeText(this, "Es sind keine Tage für die Vorschlagsgenerierung vorhanden.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (zielDatum == null && (startDatum == null || endDatum == null)) {
+            Toast.makeText(this, "Bitte wähle zuerst einen gültigen Zeitraum aus.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        int zielTagIndex = -1;
+        if (zielDatum != null) {
+            for (int i = 0; i < tagesEintraege.size(); i++) {
+                if (tagesEintraege.get(i).datum.equals(zielDatum)) {
+                    zielTagIndex = i;
+                    break;
+                }
+            }
+            if (zielTagIndex == -1) {
+                Toast.makeText(this, "Der ausgewählte Tag konnte nicht gefunden werden.", Toast.LENGTH_SHORT).show();
+                return;
+            }
+        }
+        final int zielTagIndexFuerCallback = zielTagIndex;
+        if (vorschlagsBloecke.isEmpty()) {
+            Toast.makeText(this, "Es ist kein Vorschlagsblock vorhanden.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        List<List<Integer>> kategorienProBlock = new ArrayList<>();
+        List<Boolean> nachhaltigkeitProBlock = new ArrayList<>();
+        for (VorschlagsBlock block : vorschlagsBloecke) {
+            List<Integer> blockKategorien = new ArrayList<>();
+            for (String kategorienName : block.ausgewaehlteKategorien) {
+                Integer kategorieId = kategorienIds.get(kategorienName.trim().toLowerCase(Locale.ROOT));
+                if (kategorieId != null) {
+                    blockKategorien.add(kategorieId);
+                }
+            }
+            kategorienProBlock.add(blockKategorien);
+            nachhaltigkeitProBlock.add(block.cbNachhaltig.isChecked());
+        }
+        List<List<String>> vorhandeneTitelProTag = new ArrayList<>();
+        List<String> alleVorhandenenTitel = new ArrayList<>();
+        for (TagesEintrag tagesEintrag : tagesEintraege) {
+            List<String> vorhandeneTitel = new ArrayList<>();
+            String eingabe = tagesEintrag.eingabe.getText().toString();
+            if (!eingabe.trim().isEmpty()) {
+                String[] titel = eingabe.split(",", -1);
+                for (String einzelnerTitel : titel) {
+                    String bereinigterTitel = einzelnerTitel.trim();
+                    if (!bereinigterTitel.isEmpty()) {
+                        vorhandeneTitel.add(bereinigterTitel);
+                        alleVorhandenenTitel.add(bereinigterTitel);
+                    }
+                }
+            }
+            vorhandeneTitelProTag.add(vorhandeneTitel);
+        }
+        View erstellenButton = findViewById(R.id.btnErstellen);
+        erstellenButton.setEnabled(false);
+        EssensplanController.Callback<List<List<String>>> callback = new EssensplanController.Callback<>() {
                     @Override
-                    public void beiErfolg(List<Kategorie> kategorien) {
+                    public void beiErfolg(List<List<String>> ergebnis) {
                         if (isFinishing() || isDestroyed()) {
                             return;
                         }
-                        vorhandeneKategorien.clear();
-                        if (kategorien != null) {
-                            for (Kategorie kategorie : kategorien) {
-                                if (kategorie != null && kategorie.getName() != null && !kategorie.getName().trim().isEmpty()) {
-                                    vorhandeneKategorien.add(kategorie.getName());
+                        erstellenButton.setEnabled(true);
+                        int erwarteteAnzahlTage = zielDatum == null ? tagesEintraege.size() : 1;
+                        if (ergebnis == null || ergebnis.size() != erwarteteAnzahlTage) {
+                            Toast.makeText(EssensplanErstellenActivity.this, "Die Vorschläge konnten nicht korrekt erstellt werden.", Toast.LENGTH_LONG).show();
+                            return;
+                        }
+                        int neueVorschlaege = 0;
+                        for (int i = 0; i < ergebnis.size(); i++) {
+                            int tagIndex = zielDatum == null ? i : zielTagIndexFuerCallback;
+                            TagesEintrag tagesEintrag = tagesEintraege.get(tagIndex);
+                            List<String> tagesTitel = ergebnis.get(i);
+                            StringBuilder neuerEingabetext = new StringBuilder();
+                            for (int j = 0; j < tagesTitel.size(); j++) {
+                                if (j > 0) {
+                                    neuerEingabetext.append(", ");
+                                }
+                                String titel = tagesTitel.get(j);
+                                if (titel != null) {
+                                    neuerEingabetext.append(titel.trim());
                                 }
                             }
+                            String bisherigerText = tagesEintrag.eingabe.getText().toString().trim();
+                            String neuerText = neuerEingabetext.toString();
+                            if (!neuerText.equals(bisherigerText)) {
+                                if (!neuerText.isEmpty()) {
+                                    neueVorschlaege++;
+                                }
+                                tagesEintrag.auswahlWirdUebernommen = true;
+                                tagesEintrag.eingabe.setText(neuerText, false);
+                                tagesEintrag.auswahlWirdUebernommen = false;
+                            }
+                        }
+                        vorschlagsDialogSchliessen();
+                        if (neueVorschlaege > 0) {
+                            Toast.makeText(EssensplanErstellenActivity.this, "Die Rezeptvorschläge wurden in den Essensplan übernommen.", Toast.LENGTH_SHORT).show();
+                        } else {
+                            Toast.makeText(EssensplanErstellenActivity.this, "Es konnten keine zusätzlichen passenden Rezepte gefunden werden.", Toast.LENGTH_LONG).show();
                         }
                     }
                     @Override
                     public void beiFehler(Exception exception) {
-                        Log.e("MINDFEAT_KATEGORIEN", "Die vorhandenen Kategorien konnten nicht geladen werden.", exception);
+                        if (isFinishing() || isDestroyed()) {
+                            return;
+                        }
+                        erstellenButton.setEnabled(true);
+                        Log.e("MINDFEAT_VORSCHLAEGE", "Die Rezeptvorschläge konnten nicht generiert werden.", exception);
+                        Toast.makeText(EssensplanErstellenActivity.this, "Die Rezeptvorschläge konnten nicht erstellt werden.", Toast.LENGTH_LONG).show();
+                    }
+                };
+        if (zielDatum == null) {
+            essensplanController.vorschlaegeFuerZeitraumErmitteln(kategorienProBlock, nachhaltigkeitProBlock, vorhandeneTitelProTag, callback);
+        } else {
+            List<String> vorhandeneTitelAmZielTag = vorhandeneTitelProTag.get(zielTagIndexFuerCallback);
+            essensplanController.vorschlaegeFuerTagErmitteln(kategorienProBlock, nachhaltigkeitProBlock, vorhandeneTitelAmZielTag, alleVorhandenenTitel, callback);
+        }
+    }
+
+    // Lädt alle vorhandenen Kategorien einschließlich ihrer IDs
+    private void vorschlagsKategorienLaden() {
+        rezeptController.alleKategorienAbrufen(new RezeptController.Callback<>() {
+            @Override
+            public void beiErfolg(List<Kategorie> kategorien) {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                vorhandeneKategorien.clear();
+                kategorienIds.clear();
+                if (kategorien != null) {
+                    for (Kategorie kategorie : kategorien) {
+                        if (kategorie == null
+                                || kategorie.getName() == null
+                                || kategorie.getName().trim().isEmpty()) {
+                            continue;
+                        }
+                        String name = kategorie.getName().trim();
+                        vorhandeneKategorien.add(name);
+                        kategorienIds.put(name.toLowerCase(Locale.ROOT), kategorie.getId());
                     }
                 }
-        );
+            }
+            @Override
+            public void beiFehler(Exception exception) {
+                Log.e("MINDFEAT_KATEGORIEN", "Die vorhandenen Kategorien konnten nicht geladen werden.", exception);
+            }
+        });
     }
 
     // Aktualisiert die Kategorie-Vorschläge für den jeweiligen Rezeptblock
@@ -815,6 +957,7 @@ public class EssensplanErstellenActivity extends AppCompatActivity {
             ersterBlock.btnEntfernen.setVisibility(View.GONE);
         }
         vorschlagsBloeckeNummerieren();
+        zielDatumVorschlagsGenerierung = null;
         findViewById(R.id.layoutVorschlaegeDialog).setVisibility(View.GONE);
     }
 
