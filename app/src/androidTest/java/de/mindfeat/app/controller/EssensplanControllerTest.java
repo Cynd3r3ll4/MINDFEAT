@@ -16,6 +16,7 @@ import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.Executor;
@@ -69,6 +70,15 @@ public class EssensplanControllerTest {
     private int rezeptAnlegen(String titel) {
         Rezept rezept = new Rezept(titel, null, 2);
         return rezeptVermittler.anlegen(rezept, Collections.emptyList(), Collections.emptyList(), Collections.emptyList());
+    }
+
+    // Hilfsmethode: ein Rezept mit Zutaten anlegen
+    private int rezeptMitZutatAnlegen(String titel) {
+        Rezept rezept = new Rezept(titel, null, 2);
+        return rezeptVermittler.anlegen(rezept,
+                Collections.singletonList(new RezeptVermittler.ZutatAngabe("Zutat " + titel, 1, "Stück")),
+                Collections.emptyList(),
+                Collections.emptyList());
     }
 
     // Einen Essensplan anlegen und alle Essenspläne abrufen
@@ -180,8 +190,8 @@ public class EssensplanControllerTest {
     @Test
     public void vorschlaegeErmitteln() {
         int essensplanId = essensplanAnlegen();
-        rezeptAnlegen("Kartoffelsuppe");
-        rezeptAnlegen("Gulasch");
+        rezeptMitZutatAnlegen("Kartoffelsuppe");
+        rezeptMitZutatAnlegen("Gulasch");
         ErgebnisCallback<List<RezeptVermittler.RezeptDetails>> callback = new ErgebnisCallback<>();
         essensplanController.vorschlaegeErmitteln(essensplanId, Collections.emptyList(), false, callback);
         assertNull(callback.fehler);
@@ -193,7 +203,7 @@ public class EssensplanControllerTest {
     @Test
     public void zufaelligenVorschlagErmitteln() {
         int essensplanId = essensplanAnlegen();
-        rezeptAnlegen("Kartoffelsuppe");
+        rezeptMitZutatAnlegen("Kartoffelsuppe");
         ErgebnisCallback<RezeptVermittler.RezeptDetails> callback = new ErgebnisCallback<>();
         essensplanController.zufaelligenVorschlagErmitteln(essensplanId, Collections.emptyList(), false, callback);
         assertNull(callback.fehler);
@@ -235,5 +245,63 @@ public class EssensplanControllerTest {
         public void beiFehler(Exception exception) {
             this.fehler = exception;
         }
+    }
+
+    // Essensplan einschließlich Einträge anlegen
+    @Test
+    public void essensplanMitEintraegenAnlegen() {
+        int rezeptId = rezeptAnlegen("Kartoffelsuppe");
+        Essensplan essensplan = new Essensplan("2026-11-01", "2026-11-07", 1);
+        List<EssensplanVermittler.EintragAngabe> eintraege = Collections.singletonList(new EssensplanVermittler.EintragAngabe("2026-11-03", rezeptId, null));
+        ErgebnisCallback<Long> callback = new ErgebnisCallback<>();
+        essensplanController.anlegenMitEintraegen(essensplan, eintraege, callback);
+        assertNull(callback.fehler);
+        assertNotNull(callback.ergebnis);
+        List<InhaltEssensplan> gespeicherteEintraege = inhaltEssensplanDAO.nachEssensplanIdAbrufen(callback.ergebnis.intValue());
+        assertEquals(1, gespeicherteEintraege.size());
+        assertEquals(rezeptId, gespeicherteEintraege.get(0).getRezeptId());
+    }
+
+    // Rezepte und freie Einträge über Controller suchen
+    @Test
+    public void essensplanEintraegeAbrufen() {
+        rezeptAnlegen("Kartoffelsuppe");
+        rezeptAnlegen("Gulasch");
+        ErgebnisCallback<List<Rezept>> callback = new ErgebnisCallback<>();
+        essensplanController.essensplanEintraegeAbrufen("Kartoffel", callback);
+        assertNull(callback.fehler);
+        assertNotNull(callback.ergebnis);
+        assertEquals(1, callback.ergebnis.size());
+        assertEquals("Kartoffelsuppe", callback.ergebnis.get(0).getTitel());
+    }
+
+    // Tagesvorschläge über den Controller
+    @Test
+    public void vorschlaegeFuerEinenTagErmitteln() {
+        rezeptMitZutatAnlegen("Kartoffelsuppe");
+        List<List<Integer>> kategorienProBlock = Collections.singletonList(Collections.emptyList());
+        List<Boolean> nachhaltigkeitProBlock = Collections.singletonList(false);
+        ErgebnisCallback<List<List<String>>> callback = new ErgebnisCallback<>();
+        essensplanController.vorschlaegeFuerTagErmitteln(kategorienProBlock, nachhaltigkeitProBlock, Collections.emptyList(), Collections.emptyList(), callback);
+        assertNull(callback.fehler);
+        assertNotNull(callback.ergebnis);
+        assertEquals(1, callback.ergebnis.size());
+        assertEquals("Kartoffelsuppe", callback.ergebnis.get(0).get(0));
+    }
+
+    // Zeitraumvorschläge über den Controller
+    @Test
+    public void vorschlaegeFuerZeitraumErmitteln() {
+        rezeptMitZutatAnlegen("Kartoffelsuppe");
+        List<List<Integer>> kategorienProBlock = Collections.singletonList(Collections.emptyList());
+        List<Boolean> nachhaltigkeitProBlock = Collections.singletonList(false);
+        List<List<String>> vorhandeneTitelProTag = Arrays.asList(Collections.emptyList(), Collections.emptyList());
+        ErgebnisCallback<List<List<String>>> callback = new ErgebnisCallback<>();
+        essensplanController.vorschlaegeFuerZeitraumErmitteln(kategorienProBlock, nachhaltigkeitProBlock, vorhandeneTitelProTag, callback);
+        assertNull(callback.fehler);
+        assertNotNull(callback.ergebnis);
+        assertEquals(2, callback.ergebnis.size());
+        assertEquals("Kartoffelsuppe", callback.ergebnis.get(0).get(0));
+        assertEquals("Kartoffelsuppe", callback.ergebnis.get(1).get(0));
     }
 }

@@ -23,6 +23,7 @@ import de.mindfeat.app.model.datengrundlage.dao.InhaltEssensplanDAO;
 import de.mindfeat.app.model.datengrundlage.dao.KategorieDAO;
 import de.mindfeat.app.model.datengrundlage.entitaeten.Essensplan;
 import de.mindfeat.app.model.datengrundlage.entitaeten.InhaltEssensplan;
+import de.mindfeat.app.model.datengrundlage.entitaeten.Kategorie;
 import de.mindfeat.app.model.datengrundlage.entitaeten.Rezept;
 
 @RunWith(AndroidJUnit4.class)
@@ -382,5 +383,103 @@ public class EssensplanVermittlerTest {
         List<List<String>> vorhandeneTitelProTag = Arrays.asList(Collections.singletonList("Kartoffelsuppe"), Collections.emptyList());
         List<List<String>> ergebnis = essensplanVermittler.vorschlaegeFuerZeitraumErmitteln(kategorienProBlock, nachhaltigkeitProBlock, vorhandeneTitelProTag);
         assertEquals("Gulasch", ergebnis.get(1).get(0));
+    }
+
+    // Nachhaltigkeitslogik prüft Zutaten anderer Tage auch bei Tagesgenerierung
+    @Test
+    public void tagesvorschlaegeBeruecksichtigenZutatenAusAllenTagen() {
+        essensplanAnlegen();
+        rezeptAnlegen("Kartoffelsuppe",
+                Collections.singletonList(new RezeptVermittler.ZutatAngabe("Kartoffeln", 500, "g")),
+                Collections.singletonList("Suppe"));
+        rezeptAnlegen("Kartoffelsalat",
+                Collections.singletonList(new RezeptVermittler.ZutatAngabe("Kartoffeln", 300, "g")),
+                Collections.singletonList("Mittagessen"));
+        int mittagessenId = kategorieDAO.nachNameAbrufen("Mittagessen").getId();
+        List<List<Integer>> kategorienProBlock = Collections.singletonList(Collections.singletonList(mittagessenId));
+        List<Boolean> nachhaltigkeitProBlock = Collections.singletonList(true);
+        List<String> vorhandeneTitelAmTag = Collections.emptyList();
+        List<String> alleVorhandenenTitel = Collections.singletonList("Kartoffelsuppe");
+        List<List<String>> ergebnis = essensplanVermittler.vorschlaegeFuerTagErmitteln(kategorienProBlock, nachhaltigkeitProBlock, vorhandeneTitelAmTag, alleVorhandenenTitel);
+        assertEquals(1, ergebnis.size());
+        assertEquals(1, ergebnis.get(0).size());
+        assertEquals("Kartoffelsalat", ergebnis.get(0).get(0));
+    }
+
+    // Vorhandene Einträge bleiben bei Tagesvorschlägen erhalten
+    @Test
+    public void tagesvorschlaegeUeberschreibenKeineVorhandenenEintraege() {
+        essensplanAnlegen();
+        rezeptAnlegen("Kartoffelsuppe");
+        rezeptAnlegen("Gulasch");
+        List<List<Integer>> kategorienProBlock = Arrays.asList(Collections.emptyList(), Collections.emptyList());
+        List<Boolean> nachhaltigkeitProBlock = Arrays.asList(false, false);
+        List<String> vorhandeneTitelAmTag = Collections.singletonList("Essen gehen");
+        List<String> alleVorhandenenTitel = Collections.singletonList("Essen gehen");
+        List<List<String>> ergebnis = essensplanVermittler.vorschlaegeFuerTagErmitteln(kategorienProBlock, nachhaltigkeitProBlock, vorhandeneTitelAmTag, alleVorhandenenTitel);
+        assertEquals(1, ergebnis.size());
+        assertEquals(2, ergebnis.get(0).size());
+        assertEquals("Essen gehen", ergebnis.get(0).get(0));
+        assertFalse(ergebnis.get(0).get(1).isEmpty());
+    }
+
+    // Ein nicht erfüllbarer Block verhindert keine anderen Blockvorschläge
+    @Test
+    public void nichtErfuellbarerVorschlagsblockBlockiertKeineAnderenBloecke() {
+        essensplanAnlegen();
+        rezeptAnlegen("Kartoffelsuppe", Collections.emptyList(), Collections.singletonList("Mittagessen"));
+        Kategorie dessert = new Kategorie("Dessert");
+        int dessertId = (int) kategorieDAO.einfuegen(dessert);
+        int mittagessenId = kategorieDAO.nachNameAbrufen("Mittagessen").getId();
+        List<List<Integer>> kategorienProBlock = Arrays.asList(Collections.singletonList(dessertId), Collections.singletonList(mittagessenId));
+        List<Boolean> nachhaltigkeitProBlock = Arrays.asList(false, false);
+        List<List<String>> vorhandeneTitelProTag = Arrays.asList(Collections.emptyList(), Collections.emptyList());
+        List<List<String>> ergebnis = essensplanVermittler.vorschlaegeFuerZeitraumErmitteln(kategorienProBlock, nachhaltigkeitProBlock, vorhandeneTitelProTag);
+        assertEquals(2, ergebnis.size());
+        for (List<String> tag : ergebnis) {
+            assertEquals(2, tag.size());
+            assertEquals("", tag.get(0));
+            assertEquals("Kartoffelsuppe", tag.get(1));
+        }
+    }
+
+    // Ungültige Vorschlagskriterien ablehnen
+    @Test
+    public void unvollstaendigeVorschlagskriterienWerdenAbgelehnt() {
+        erwarteIllegalArgumentException(() -> essensplanVermittler.vorschlaegeFuerZeitraumErmitteln(null, Collections.emptyList(), Collections.emptyList()));
+        erwarteIllegalArgumentException(() -> essensplanVermittler.vorschlaegeFuerZeitraumErmitteln(Collections.singletonList(Collections.emptyList()), Collections.emptyList(), Collections.emptyList()));
+    }
+
+    // Freie Essenseinträge werden beim Speichern wiederverwendet
+    @Test
+    public void essensplanMitEintraegenSpeichertUndWiederverwendetFreieEintraege() {
+        int rezeptId = rezeptAnlegen("Kartoffelsuppe");
+        Essensplan essensplan = new Essensplan("2026-11-01", "2026-11-07", 1);
+        List<EssensplanVermittler.EintragAngabe> eintraege =
+                Arrays.asList(new EssensplanVermittler.EintragAngabe("2026-11-01", rezeptId, null),
+                        new EssensplanVermittler.EintragAngabe("2026-11-02", null, "Essen gehen"),
+                        new EssensplanVermittler.EintragAngabe("2026-11-03", null, "Essen gehen"));
+        long essensplanId = essensplanVermittler.anlegenMitEintraegen(essensplan, eintraege);
+        assertTrue(essensplanId > 0);
+        List<InhaltEssensplan> gespeicherteEintraege = inhaltEssensplanDAO.nachEssensplanIdAbrufen((int) essensplanId);
+        assertEquals(3, gespeicherteEintraege.size());
+        assertEquals(rezeptId, gespeicherteEintraege.get(0).getRezeptId());
+        assertEquals(gespeicherteEintraege.get(1).getRezeptId(), gespeicherteEintraege.get(2).getRezeptId());
+        Rezept freierEintrag = rezeptVermittler.nachIdMitDetailsAbrufen(gespeicherteEintraege.get(1).getRezeptId()).getRezept();
+        assertEquals("Essen gehen", freierEintrag.getTitel());
+        assertEquals(1, freierEintrag.getPortionen());
+    }
+
+    // Freie Rezepte werden bei der Suche berücksichtigt
+    @Test
+    public void essensplanEintraegeAbrufenFindetRezepteUndFreieEintraege() {
+        rezeptAnlegen("Kartoffelsuppe");
+        Rezept freierEintrag = rezeptVermittler.freienEintragNachTitelAbrufenOderAnlegen("Essen gehen");
+        assertNotNull(freierEintrag);
+        List<Rezept> alle = essensplanVermittler.essensplanEintraegeAbrufen("");
+        assertEquals(2, alle.size());
+        List<Rezept> gefiltert = essensplanVermittler.essensplanEintraegeAbrufen("gehen");
+        assertEquals(1, gefiltert.size());
+        assertEquals("Essen gehen", gefiltert.get(0).getTitel());
     }
 }

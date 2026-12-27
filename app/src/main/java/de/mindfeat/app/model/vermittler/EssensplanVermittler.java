@@ -300,7 +300,6 @@ public class EssensplanVermittler {
             }
             ergebnis.add(tagesErgebnis);
         }
-        boolean[] blockAbgebrochenProTag = new boolean[ergebnis.size()];
         for (int blockIndex = 0; blockIndex < blockAnzahl; blockIndex++) {
             List<Integer> kategorien = kategorienProBlock.get(blockIndex);
             boolean nachhaltigkeitAktiv = Boolean.TRUE.equals(nachhaltigkeitProBlock.get(blockIndex));
@@ -311,11 +310,13 @@ public class EssensplanVermittler {
                         continue;
                     }
                     RezeptVermittler.RezeptDetails vorhandenesRezept = rezepteNachTitel.get(titel.trim().toLowerCase(java.util.Locale.ROOT));
+
                     if (vorhandenesRezept != null) {
                         zutatenZumPoolHinzufuegen(vorhandenesRezept, verwendeteZutaten);
                     }
                 }
             }
+            boolean blockAbgebrochen = false;
             for (int tagIndex = 0; tagIndex < ergebnis.size(); tagIndex++) {
                 List<String> tagesErgebnis = ergebnis.get(tagIndex);
                 String vorhandenerTitel = tagesErgebnis.get(blockIndex);
@@ -328,7 +329,7 @@ public class EssensplanVermittler {
                     }
                     continue;
                 }
-                if (blockAbgebrochenProTag[tagIndex]) {
+                if (blockAbgebrochen) {
                     continue;
                 }
                 Set<Integer> ausgewaehlteKategorien = new HashSet<>();
@@ -347,7 +348,7 @@ public class EssensplanVermittler {
                     }
                 }
                 if (passendeRezepte.isEmpty()) {
-                    blockAbgebrochenProTag[tagIndex] = true;
+                    blockAbgebrochen = true;
                     continue;
                 }
                 RezeptVermittler.RezeptDetails ausgewaehltesRezept;
@@ -362,7 +363,7 @@ public class EssensplanVermittler {
                         zutatenZumPoolHinzufuegen(ausgewaehltesRezept, verwendeteZutaten);
                     }
                 } else {
-                    blockAbgebrochenProTag[tagIndex] = true;
+                    blockAbgebrochen = true;
                 }
             }
         }
