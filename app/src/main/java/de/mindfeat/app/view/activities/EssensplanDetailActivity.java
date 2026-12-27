@@ -55,7 +55,6 @@ public class EssensplanDetailActivity extends AppCompatActivity {
         datenverbindungEinrichten();
         navigationEinrichten();
         fenstereinschuebeEinrichten();
-        essensplanDetailsLaden();
         ImageButton btnEssensplanDetailAktionen = findViewById(R.id.btnEssensplanDetailAktionen);
         btnEssensplanDetailAktionen.setOnClickListener(v -> {
             if (essensplanAktionsPopup != null && essensplanAktionsPopup.isShowing()) {
@@ -332,6 +331,14 @@ public class EssensplanDetailActivity extends AppCompatActivity {
 
     private int dpZuPixel(int dp) {
         return (int) (dp * getResources().getDisplayMetrics().density + 0.5f);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (essensplanController != null) {
+            essensplanDetailsLaden();
+        }
     }
 
     @Override

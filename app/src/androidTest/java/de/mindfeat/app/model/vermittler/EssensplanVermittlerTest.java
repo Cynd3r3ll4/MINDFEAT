@@ -78,6 +78,13 @@ public class EssensplanVermittlerTest {
         return rezeptVermittler.anlegen(rezept, zutaten, kategorien, Collections.emptyList());
     }
 
+    // Hilfsmethode: ein Rezept mit einer bestimmten Standard-Portionszahl anlegen
+    private int rezeptAnlegen(String titel, int portionen) {
+        List<RezeptVermittler.ZutatAngabe> zutaten = Collections.singletonList(new RezeptVermittler.ZutatAngabe("Testzutat", 1, "Stück"));
+        Rezept rezept = new Rezept(titel, null, portionen);
+        return rezeptVermittler.anlegen(rezept, zutaten, Collections.emptyList(), Collections.emptyList());
+    }
+
     // Vorhandensein einer Rezept-ID in den Vorschlägen
     private boolean vorschlaegeEnthaltenRezept(List<RezeptVermittler.RezeptDetails> vorschlaege, int rezeptId) {
         for (RezeptVermittler.RezeptDetails details : vorschlaege) {
@@ -119,6 +126,44 @@ public class EssensplanVermittlerTest {
         Essensplan gespeicherterPlan = essensplanDAO.nachIdAbrufen(essensplanId);
         assertNotNull(gespeicherterPlan);
         assertEquals(2, gespeicherterPlan.getWochenstartTag());
+    }
+
+    // Unveränderte Rezepte behalten bei der Bearbeitung ihre individuellen Portionen
+    @Test
+    public void bearbeitenMitEintraegenBehaeltIndividuellePortionenUnveraenderterRezepte() {
+        int essensplanId = essensplanAnlegen();
+        int rezeptId = rezeptAnlegen("Kartoffelsuppe");
+        long eintragId = essensplanVermittler.inhaltHinzufuegen(essensplanId, rezeptId, "2026-11-03");
+        essensplanVermittler.portionenAendern((int) eintragId, 4);
+        Essensplan essensplan = essensplanDAO.nachIdAbrufen(essensplanId);
+        List<EssensplanVermittler.EintragAngabe> neueEintraege = Collections.singletonList(new EssensplanVermittler.EintragAngabe("2026-11-03", rezeptId, null));
+        essensplanVermittler.bearbeitenMitEintraegen(essensplan, neueEintraege);
+        List<InhaltEssensplan> gespeicherteEintraege = inhaltEssensplanDAO.nachEssensplanIdAbrufen(essensplanId);
+        assertEquals(1, gespeicherteEintraege.size());
+        InhaltEssensplan gespeicherterEintrag = gespeicherteEintraege.get(0);
+        assertEquals((int) eintragId, gespeicherterEintrag.getId());
+        assertEquals(4, gespeicherterEintrag.getPortionen());
+        assertEquals(2, gespeicherterEintrag.getRezeptPortionen());
+    }
+
+    // Bei einem Rezeptwechsel werden die Standardportionen des neuen Rezepts übernommen
+    @Test
+    public void rezeptwechselUebernimmtStandardportionenUndEntferntAltenEintrag() {
+        int essensplanId = essensplanAnlegen();
+        int altesRezeptId = rezeptAnlegen("Kartoffelsuppe");
+        int neuesRezeptId = rezeptAnlegen("Gemüseeintopf", 5);
+        long alterEintragId = essensplanVermittler.inhaltHinzufuegen(essensplanId, altesRezeptId, "2026-11-03");
+        essensplanVermittler.portionenAendern((int) alterEintragId, 4);
+        Essensplan essensplan = essensplanDAO.nachIdAbrufen(essensplanId);
+        List<EssensplanVermittler.EintragAngabe> neueEintraege = Collections.singletonList(new EssensplanVermittler.EintragAngabe("2026-11-03", neuesRezeptId, null));
+        essensplanVermittler.bearbeitenMitEintraegen(essensplan, neueEintraege);
+        List<InhaltEssensplan> gespeicherteEintraege = inhaltEssensplanDAO.nachEssensplanIdAbrufen(essensplanId);
+        assertEquals(1, gespeicherteEintraege.size());
+        InhaltEssensplan neuerEintrag = gespeicherteEintraege.get(0);
+        assertEquals(neuesRezeptId, neuerEintrag.getRezeptId());
+        assertEquals(5, neuerEintrag.getPortionen());
+        assertEquals(5, neuerEintrag.getRezeptPortionen());
+        assertNull(inhaltEssensplanDAO.nachIdAbrufen((int) alterEintragId));
     }
 
     // Ein Plan-Zeitraum kann nicht geändert werden, wenn dabei bereits geplante Tage außerhalb des neuen Zeitraums liegen
@@ -328,7 +373,6 @@ public class EssensplanVermittlerTest {
     // Die Vorschlagsblöcke verwenden ihre Kategorien unabhängig voneinander
     @Test
     public void vorschlagsbloeckeVerwendenUnabhaengigeKategorien() {
-        int essensplanId = essensplanAnlegen();
         rezeptAnlegen("Haferflocken", Collections.emptyList(), Collections.singletonList("Frühstück"));
         rezeptAnlegen("Kartoffelsuppe", Collections.emptyList(), Collections.singletonList("Mittagessen"));
         int fruehstueckId = kategorieDAO.nachNameAbrufen("Frühstück").getId();
