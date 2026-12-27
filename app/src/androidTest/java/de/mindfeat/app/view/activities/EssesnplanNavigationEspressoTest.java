@@ -7,6 +7,7 @@ import static org.junit.Assert.assertTrue;
 import android.app.Activity;
 import android.app.Instrumentation;
 import android.os.SystemClock;
+import android.widget.EditText;
 
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.test.core.app.ActivityScenario;
@@ -89,6 +90,37 @@ public class EssesnplanNavigationEspressoTest {
             scenario.onActivity(activity -> {
                 activity.findViewById(R.id.btnEssensplanDetailZurueck).performClick();
                 assertTrue(activity.isFinishing());
+            });
+        }
+    }
+
+    // Die Suche filtert Essenspläne nach ihrem Zeitraum
+    @Test
+    public void essensplaeneKoennenNachZeitraumGefiltertWerden() {
+        Essensplan weitererPlan = new Essensplan("2027-02-01", "2027-02-03", 1);
+        testDatenbank.getDatenbank().essensplanDAO().einfuegen(weitererPlan);
+        try (ActivityScenario<EssensplanUebersichtActivity> scenario = ActivityScenario.launch(EssensplanUebersichtActivity.class)) {
+            long zeitlimit = System.currentTimeMillis() + 5000;
+            while (System.currentTimeMillis() < zeitlimit) {
+                final int[] anzahl = {0};
+                scenario.onActivity(activity -> {
+                    RecyclerView liste = activity.findViewById(R.id.rvEssensplaene);
+                    if (liste.getAdapter() != null) {
+                        anzahl[0] = liste.getAdapter().getItemCount();
+                    }
+                });
+                if (anzahl[0] == 2) {
+                    break;
+                }
+                SystemClock.sleep(50);
+            }
+            scenario.onActivity(activity -> {
+                EditText suche = activity.findViewById(R.id.etEssensplanSuche);
+                RecyclerView liste = activity.findViewById(R.id.rvEssensplaene);
+                suche.setText("2027-02");
+                assertEquals(1, liste.getAdapter().getItemCount());
+                suche.setText("");
+                assertEquals(2, liste.getAdapter().getItemCount());
             });
         }
     }

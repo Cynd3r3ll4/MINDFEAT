@@ -366,4 +366,31 @@ public class EssensplanErstellenEspressoTest {
             }
         };
     }
+
+    // Ein vorhandener Essensplan kann über die Activity bearbeitet und gespeichert werden
+    @Test
+    public void vorhandenerEssensplanKannBearbeitetUndGespeichertWerden() {
+        int rezeptId = rezeptAnlegen("Gemüsesuppe");
+        Essensplan essensplan = new Essensplan("2027-01-04", "2027-01-04", 1);
+        int essensplanId = (int) testDatenbank.getDatenbank().essensplanDAO().einfuegen(essensplan);
+        testDatenbank.getDatenbank().inhaltEssensplanDAO().einfuegen(new InhaltEssensplan(essensplanId, rezeptId, "2027-01-04", 2, 2));
+        scenario.close();
+        android.content.Intent intent = new android.content.Intent(androidx.test.core.app.ApplicationProvider.getApplicationContext(), EssensplanErstellenActivity.class);
+        intent.putExtra(EssensplanDetailActivity.EXTRA_ESSENSPLAN_ID, essensplanId);
+        scenario = ActivityScenario.launch(intent);
+        wartenBis(() -> "Gemüsesuppe".equals(tagesTextAbrufen(0)), "Der vorhandene Essensplaneintrag wurde nicht geladen.");
+        onView(tagesEingabefeld(0)).perform(replaceText("Neues Gericht"));
+        onView(withId(R.id.btnEssensplanSpeichern)).perform(click());
+        long zeitlimit = System.currentTimeMillis() + 7000;
+        while (System.currentTimeMillis() < zeitlimit
+                && scenario.getState() != Lifecycle.State.DESTROYED) {
+            SystemClock.sleep(50);
+        }
+        assertEquals(Lifecycle.State.DESTROYED, scenario.getState());
+        List<InhaltEssensplan> gespeicherteEintraege = testDatenbank.getDatenbank().inhaltEssensplanDAO().nachEssensplanIdAbrufen(essensplanId);
+        assertEquals(1, gespeicherteEintraege.size());
+        Rezept gespeichertesRezept = testDatenbank.getDatenbank().rezeptDAO().nachIdAbrufen(gespeicherteEintraege.get(0).getRezeptId());
+        assertEquals("Neues Gericht", gespeichertesRezept.getTitel());
+        assertEquals("2027-01-04", gespeicherteEintraege.get(0).getDatum());
+    }
 }
