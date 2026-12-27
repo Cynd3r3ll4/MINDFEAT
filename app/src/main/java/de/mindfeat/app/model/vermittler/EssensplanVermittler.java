@@ -11,10 +11,13 @@ import de.mindfeat.app.model.datengrundlage.entitaeten.RezeptZutat;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -101,6 +104,72 @@ public class EssensplanVermittler {
             }
         }
         essensplanDAO.aktualisieren(essensplan);
+    }
+
+    // Einen vorhandenen Essensplan einschließlich seiner Einträge bearbeiten
+    public void bearbeitenMitEintraegen(Essensplan essensplan, List<EintragAngabe> neueEintraege) {
+        if (essensplan == null) {
+            throw new IllegalArgumentException("Ein Essensplan muss ausgewählt sein.");
+        }
+        int essensplanId = essensplan.getId();
+        if (essensplanId < 1 || essensplanDAO.nachIdAbrufen(essensplanId) == null) {
+            throw new IllegalArgumentException("Dieser Essensplan existiert nicht.");
+        }
+        LocalDate startDatum = parseDatum(essensplan.getStartDatum());
+        LocalDate endDatum = parseDatum(essensplan.getEndDatum());
+        datenbank.runInTransaction(() -> {
+            List<InhaltEssensplan> alteEintraege = inhaltEssensplanDAO.nachEssensplanIdAbrufen(essensplanId);
+            Map<String, ArrayDeque<InhaltEssensplan>> alteEintraegeNachSchluessel = new HashMap<>();
+            for (InhaltEssensplan eintrag : alteEintraege) {
+                String schluessel = eintrag.getDatum() + "#" + eintrag.getRezeptId();
+                alteEintraegeNachSchluessel.computeIfAbsent(schluessel, key -> new ArrayDeque<>()).addLast(eintrag);
+            }
+            List<InhaltEssensplan> zuSpeicherndeEintraege = new ArrayList<>();
+            if (neueEintraege != null) {
+                for (EintragAngabe angabe : neueEintraege) {
+                    if (angabe == null) {
+                        throw new IllegalArgumentException("Ein Essenseintrag darf nicht null sein.");
+                    }
+                    LocalDate eintragsDatum = parseDatum(angabe.getDatum());
+                    if (eintragsDatum.isBefore(startDatum) || eintragsDatum.isAfter(endDatum)) {
+                        throw new IllegalArgumentException("Ein Essenseintrag liegt außerhalb des Plan-Zeitraums.");
+                    }
+                    int rezeptId;
+                    if (angabe.getRezeptId() != null) {
+                        rezeptId = angabe.getRezeptId();
+                    } else {
+                        Rezept rezept = rezeptVermittler.freienEintragNachTitelAbrufenOderAnlegen(angabe.getTitel());
+                        rezeptId = rezept.getId();
+                    }
+                    String schluessel = angabe.getDatum() + "#" + rezeptId;
+                    ArrayDeque<InhaltEssensplan> passendeAlteintraege = alteEintraegeNachSchluessel.get(schluessel);
+                    if (passendeAlteintraege != null && !passendeAlteintraege.isEmpty()) {
+                        InhaltEssensplan bestehenderEintrag = passendeAlteintraege.removeFirst();
+                        zuSpeicherndeEintraege.add(bestehenderEintrag);
+                    } else {
+                        RezeptVermittler.RezeptDetails rezeptDetails = rezeptVermittler.nachIdMitDetailsAbrufen(rezeptId);
+                        if (rezeptDetails == null) {
+                            throw new IllegalArgumentException("Das ausgewählte Rezept existiert nicht.");
+                        }
+                        int standardPortionen = rezeptDetails.getRezept().getPortionen();
+                        InhaltEssensplan neuerEintrag = new InhaltEssensplan(essensplanId, rezeptId, angabe.getDatum(), standardPortionen, standardPortionen);
+                        zuSpeicherndeEintraege.add(neuerEintrag);
+                    }
+                }
+            }
+            essensplanDAO.aktualisieren(essensplan);
+            for (InhaltEssensplan eintrag : zuSpeicherndeEintraege) {
+                if (eintrag.getId() == 0) {
+                    inhaltEssensplanDAO.einfuegen(eintrag);
+                }
+            }
+            for (ArrayDeque<InhaltEssensplan> verbleibendeEintraege : alteEintraegeNachSchluessel.values()) {
+                while (!verbleibendeEintraege.isEmpty()) {
+                    InhaltEssensplan zuEntfernenderEintrag = verbleibendeEintraege.removeFirst();
+                    inhaltEssensplanDAO.loeschen(zuEntfernenderEintrag);
+                }
+            }
+        });
     }
 
     //Liste aller gespeicherten Pläne

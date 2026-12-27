@@ -87,6 +87,10 @@ public class EssensplanErstellenActivity extends AppCompatActivity {
     private final List<VorschlagsBlock> vorschlagsBloecke = new ArrayList<>();
     private final Map<String, Integer> kategorienIds = new HashMap<>();
     private LocalDate zielDatumVorschlagsGenerierung;
+    private int essensplanId = -1;
+    private boolean bearbeitungsmodus = false;
+    private boolean datenWerdenGeladen = false;
+    private final Map<LocalDate, String> zwischengespeicherteTagesEingaben = new HashMap<>();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -101,6 +105,85 @@ public class EssensplanErstellenActivity extends AppCompatActivity {
         datumsEingabeEinrichten(tvEndDatum, false);
         klickaktionenEinrichten();
         fenstereinschuebeEinrichten();
+        essensplanId = getIntent().getIntExtra(EssensplanDetailActivity.EXTRA_ESSENSPLAN_ID, -1);
+        bearbeitungsmodus = essensplanId > 0;
+        if (bearbeitungsmodus) {
+            bearbeitungsmodusEinrichten();
+            essensplanBearbeitungsdatenLaden();
+        }
+    }
+
+    // Passt die Oberfläche an den Bearbeitungsmodus an
+    private void bearbeitungsmodusEinrichten() {
+        TextView titel = findViewById(R.id.tvEssensplanErstellenTitel);
+        titel.setText("Essensplan bearbeiten");
+        TextView speichernButton = findViewById(R.id.btnEssensplanSpeichern);
+        speichernButton.setText("Änderungen speichern");
+    }
+
+    // Lädt einen vorhandenen Essensplan zur Bearbeitung
+    private void essensplanBearbeitungsdatenLaden() {
+        View speichernButton = findViewById(R.id.btnEssensplanSpeichern);
+        speichernButton.setEnabled(false);
+        essensplanController.nachIdMitDetailsAbrufen(essensplanId, new EssensplanController.Callback<>() {
+                    @Override
+                    public void beiErfolg(EssensplanVermittler.EssensplanDetails details) {
+                        if (isFinishing() || isDestroyed()) {
+                            return;
+                        }
+                        if (details == null) {
+                            Toast.makeText(EssensplanErstellenActivity.this, "Der Essensplan wurde nicht gefunden.", Toast.LENGTH_LONG).show();
+                            finish();
+                            return;
+                        }
+                        Essensplan essensplan = details.getEssensplan();
+                        datenWerdenGeladen = true;
+                        startDatum = LocalDate.parse(essensplan.getStartDatum());
+                        endDatum = LocalDate.parse(essensplan.getEndDatum());
+                        tvStartDatum.setText(startDatum.format(datumsFormat));
+                        tvEndDatum.setText(endDatum.format(datumsFormat));
+                        datenWerdenGeladen = false;
+                        zeitraumAktualisieren();
+                        Map<LocalDate, List<String>> titelNachDatum = new HashMap<>();
+                        for (EssensplanVermittler.InhaltMitRezept eintrag : details.getEintraege()) {
+                            LocalDate datum = LocalDate.parse(eintrag.getEintrag().getDatum());
+                            String titel = eintrag.getRezeptDetails().getRezept().getTitel();
+                            List<String> titelAmTag = titelNachDatum.get(datum);
+                            if (titelAmTag == null) {
+                                titelAmTag = new ArrayList<>();
+                                titelNachDatum.put(datum, titelAmTag);
+                            }
+                            titelAmTag.add(titel);
+                        }
+                        for (TagesEintrag tagesEintrag : tagesEintraege) {
+                            List<String> titelAmTag = titelNachDatum.get(tagesEintrag.datum);
+                            if (titelAmTag == null || titelAmTag.isEmpty()) {
+                                continue;
+                            }
+                            StringBuilder eingabetext = new StringBuilder();
+                            for (String titel : titelAmTag) {
+                                if (eingabetext.length() > 0) {
+                                    eingabetext.append(", ");
+                                }
+                                eingabetext.append(titel);
+                            }
+                            tagesEintrag.auswahlWirdUebernommen = true;
+                            tagesEintrag.eingabe.setText(eingabetext.toString(), false);
+                            tagesEintrag.eingabe.setSelection(tagesEintrag.eingabe.length());
+                            zwischengespeicherteTagesEingaben.put(tagesEintrag.datum, eingabetext.toString());
+                        }
+                        speichernButton.setEnabled(true);
+                    }
+                    @Override
+                    public void beiFehler(Exception exception) {
+                        if (isFinishing() || isDestroyed()) {
+                            return;
+                        }
+                        Toast.makeText(EssensplanErstellenActivity.this, "Der Essensplan konnte nicht geladen werden: " + exception.getMessage(), Toast.LENGTH_LONG).show();
+                        finish();
+                    }
+                }
+        );
     }
 
     // Verknüpfung der UI-Elemente
@@ -203,7 +286,9 @@ public class EssensplanErstellenActivity extends AppCompatActivity {
                         feld.setError(null);
                     }
                 }
-                zeitraumAktualisieren();
+                if (!datenWerdenGeladen) {
+                    zeitraumAktualisieren();
+                }
             }
         });
     }
@@ -254,20 +339,24 @@ public class EssensplanErstellenActivity extends AppCompatActivity {
     // Aktualisiert Dauer und Tagesliste nach einer Datumsänderung
     private void zeitraumAktualisieren() {
         if (startDatum == null || endDatum == null) {
+            for (TagesEintrag tagesEintrag : tagesEintraege) {
+                zwischengespeicherteTagesEingaben.put(tagesEintrag.datum, tagesEintrag.eingabe.getText().toString());
+            }
             tvDauer.setText("");
             layoutTagesEintraege.removeAllViews();
+            tagesEintraege.clear();
             return;
         }
         long anzahlTage = ChronoUnit.DAYS.between(startDatum, endDatum) + 1;
-        tvDauer.setText(getResources().getQuantityString(
-                R.plurals.essensplan_dauer_tage,
-                (int) anzahlTage,
-                anzahlTage));
+        tvDauer.setText(getResources().getQuantityString(R.plurals.essensplan_dauer_tage, (int) anzahlTage, anzahlTage));
         tagesEintraegeErstellen();
     }
 
     // Erzeugt für jeden Tag des Zeitraums eine Zeile
     private void tagesEintraegeErstellen() {
+        for (TagesEintrag tagesEintrag : tagesEintraege) {
+            zwischengespeicherteTagesEingaben.put(tagesEintrag.datum, tagesEintrag.eingabe.getText().toString());
+        }
         layoutTagesEintraege.removeAllViews();
         tagesEintraege.clear();
         if (startDatum == null || endDatum == null) {
@@ -276,6 +365,13 @@ public class EssensplanErstellenActivity extends AppCompatActivity {
         LocalDate datum = startDatum;
         while (!datum.isAfter(endDatum)) {
             tagesEintragHinzufuegen(datum);
+            TagesEintrag tagesEintrag = tagesEintraege.get(tagesEintraege.size() - 1);
+            String gespeicherterText = zwischengespeicherteTagesEingaben.get(datum);
+            if (gespeicherterText != null && !gespeicherterText.isEmpty()) {
+                tagesEintrag.auswahlWirdUebernommen = true;
+                tagesEintrag.eingabe.setText(gespeicherterText, false);
+                tagesEintrag.eingabe.setSelection(tagesEintrag.eingabe.length());
+            }
             datum = datum.plusDays(1);
         }
     }
@@ -603,28 +699,54 @@ public class EssensplanErstellenActivity extends AppCompatActivity {
             }
         }
         Essensplan essensplan = new Essensplan(startDatum.toString(), endDatum.toString(), 1);
+        if (bearbeitungsmodus) {
+            essensplan.setId(essensplanId);
+        }
         View speichernButton = findViewById(R.id.btnEssensplanSpeichern);
         speichernButton.setEnabled(false);
-        essensplanController.anlegenMitEintraegen(essensplan, eintraege, new EssensplanController.Callback<>() {
-            @Override
-            public void beiErfolg(Long essensplanId) {
-                if (isFinishing() || isDestroyed()) {
-                    return;
-                }
-                Toast.makeText(EssensplanErstellenActivity.this, "Der Essensplan wurde erfolgreich gespeichert.", Toast.LENGTH_SHORT).show();
-                setResult(RESULT_OK);
-                finish();
-            }
-
-            @Override
-            public void beiFehler(Exception exception) {
-                if (isFinishing() || isDestroyed()) {
-                    return;
-                }
-                speichernButton.setEnabled(true);
-                Toast.makeText(EssensplanErstellenActivity.this, "Der Essensplan konnte nicht gespeichert werden: " + exception.getMessage(), Toast.LENGTH_LONG).show();
-            }
-        });
+        if (bearbeitungsmodus) {
+            essensplanController.bearbeitenMitEintraegen(essensplan, eintraege, new EssensplanController.Callback<>() {
+                        @Override
+                        public void beiErfolg(Void ergebnis) {
+                            if (isFinishing() || isDestroyed()) {
+                                return;
+                            }
+                            Toast.makeText(EssensplanErstellenActivity.this, "Der Essensplan wurde erfolgreich aktualisiert.", Toast.LENGTH_SHORT).show();
+                            setResult(RESULT_OK);
+                            finish();
+                        }
+                        @Override
+                        public void beiFehler(Exception exception) {
+                            if (isFinishing() || isDestroyed()) {
+                                return;
+                            }
+                            speichernButton.setEnabled(true);
+                            Toast.makeText(EssensplanErstellenActivity.this, "Der Essensplan konnte nicht aktualisiert werden: " + exception.getMessage(), Toast.LENGTH_LONG).show();
+                        }
+                    }
+            );
+        } else {
+            essensplanController.anlegenMitEintraegen(essensplan, eintraege, new EssensplanController.Callback<>() {
+                        @Override
+                        public void beiErfolg(Long neueEssensplanId) {
+                            if (isFinishing() || isDestroyed()) {
+                                return;
+                            }
+                            Toast.makeText(EssensplanErstellenActivity.this, "Der Essensplan wurde erfolgreich gespeichert.", Toast.LENGTH_SHORT).show();
+                            setResult(RESULT_OK);
+                            finish();
+                        }
+                        @Override
+                        public void beiFehler(Exception exception) {
+                            if (isFinishing() || isDestroyed()) {
+                                return;
+                            }
+                            speichernButton.setEnabled(true);
+                            Toast.makeText(EssensplanErstellenActivity.this, "Der Essensplan konnte nicht gespeichert werden: " + exception.getMessage(), Toast.LENGTH_LONG).show();
+                        }
+                    }
+            );
+        }
     }
 
     // Speichert die Eingabedaten und Vorschläge eines einzelnen Tages

@@ -59,7 +59,7 @@ public class EssensplanUebersichtActivity extends AppCompatActivity {
     // Einrichtung der Essensplanliste
     private void listeEinrichten() {
         rvEssensplaene.setLayoutManager(new LinearLayoutManager(this));
-        essensplanAdapter = new EssensplanAdapter();
+        essensplanAdapter = new EssensplanAdapter(this::essensplanOeffnen);
         rvEssensplaene.setAdapter(essensplanAdapter);
         rvEssensplaene.setHasFixedSize(false);
     }
@@ -130,6 +130,16 @@ public class EssensplanUebersichtActivity extends AppCompatActivity {
             }
         }
         essensplanAdapter.essensplaeneAktualisieren(gefilterteEssensplaene);
+    }
+
+    // Öffnet die Detailansicht des ausgewählten Essensplans
+    private void essensplanOeffnen(Essensplan essensplan) {
+        if (essensplan == null) {
+            return;
+        }
+        Intent intent = new Intent(EssensplanUebersichtActivity.this, EssensplanDetailActivity.class);
+        intent.putExtra(EssensplanDetailActivity.EXTRA_ESSENSPLAN_ID, essensplan.getId());
+        startActivity(intent);
     }
 
     // Navigation zurück zur Startseite

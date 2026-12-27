@@ -52,6 +52,9 @@
             android:name=".view.activities.EssensplanErstellenActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".view.activities.EssensplanDetailActivity"
+            android:exported="false" />
     </application>
 
 </manifest>

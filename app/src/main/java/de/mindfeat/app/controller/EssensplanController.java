@@ -42,6 +42,11 @@ public class EssensplanController {
         ausfuehren(() -> {essensplanVermittler.bearbeiten(essensplan);return null;}, callback);
     }
 
+    // Einen vorhandenen Essensplan einschließlich seiner Einträge bearbeiten
+    public void bearbeitenMitEintraegen(Essensplan essensplan, List<EssensplanVermittler.EintragAngabe> eintraege, Callback<Void> callback) {
+        ausfuehren(() -> {essensplanVermittler.bearbeitenMitEintraegen(essensplan, eintraege);return null;}, callback);
+    }
+
     // Alle Essenspläne abrufen
     public void alleAbrufen(Callback<List<Essensplan>> callback) {
         ausfuehren(() -> essensplanVermittler.alleAbrufen(), callback);

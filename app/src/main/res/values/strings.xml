@@ -119,4 +119,10 @@
     <string name="alternativtext_vorschlagskriterium_hinzufuegen">Kriterien für ein weiteres Rezept hinzufügen</string>
     <string name="alternativtext_vorschlagskriterium_entfernen">Kriterien für ein weiteres Rezept entfernen</string>
 
+    <string name="essensplan_loeschen_titel">Essensplan löschen?</string>
+    <string name="essensplan_loeschen_bestaetigung">Möchtest du diesen Essensplan wirklich löschen? Alle zugehörigen Tageseinträge werden ebenfalls gelöscht.</string>
+    <string name="essensplan_loeschen">Essensplan löschen</string>
+    <string name="essensplan_erfolgreich_geloescht">Essensplan erfolgreich gelöscht.</string>
+    <string name="essensplan_fehler_loeschen">Der Essensplan konnte nicht gelöscht werden.</string>
+
 </resources>

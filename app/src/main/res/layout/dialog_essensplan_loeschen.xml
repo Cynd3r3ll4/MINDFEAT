@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/dialogEssensplanLoeschen"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/mindfeat_dialog_overlay"
+    android:clickable="true"
+    android:focusable="true"
+    android:fitsSystemWindows="false">
+
+    <com.google.android.material.card.MaterialCardView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:layout_margin="24dp"
+        app:cardBackgroundColor="?attr/colorSurface"
+        app:cardCornerRadius="24dp"
+        app:cardElevation="8dp"
+        app:strokeWidth="0dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="24dp">
+
+            <TextView
+                android:id="@+id/tvDialogTitel"
+                style="@style/TextAppearance.Mindfeat.SeitenTitel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/essensplan_loeschen_titel"
+                android:textColor="?attr/colorOnSurface" />
+
+            <TextView
+                android:id="@+id/tvDialogNachricht"
+                style="@style/TextAppearance.Mindfeat"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:layout_marginBottom="24dp"
+                android:text="@string/essensplan_loeschen_bestaetigung"
+                android:textColor="?attr/colorOnSurface" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnAbbrechen"
+                style="@style/Widget.Mindfeat.Button.Brown"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/abbrechen" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnLoeschen"
+                style="@style/Widget.Mindfeat.Button.Red"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/essensplan_loeschen" />
+
+        </LinearLayout>
+
+    </com.google.android.material.card.MaterialCardView>
+
+</FrameLayout>

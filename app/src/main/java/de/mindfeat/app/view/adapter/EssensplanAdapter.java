@@ -21,9 +21,12 @@ import java.util.Locale;
 public class EssensplanAdapter extends RecyclerView.Adapter<EssensplanAdapter.EssensplanViewHolder> {
 
     private final List<Essensplan> essensplaene = new ArrayList<>();
-
+    private final OnEssensplanClickListener klickListener;
     private static final DateTimeFormatter DATUM_FORMAT =
             DateTimeFormatter.ofPattern("dd.MM.yyyy", Locale.GERMANY);
+    public EssensplanAdapter(OnEssensplanClickListener klickListener) {
+        this.klickListener = klickListener;
+    }
 
     // Einzelnen Listeneintrag erzeugen
     @NonNull
@@ -39,6 +42,12 @@ public class EssensplanAdapter extends RecyclerView.Adapter<EssensplanAdapter.Es
         Essensplan essensplan = essensplaene.get(position);
         holder.ivEssensplanBild.setImageResource(R.drawable.ic_essensplan_kalender);
         holder.tvEssensplanZeitraum.setText(zeitraumFormatieren(essensplan));
+        holder.itemView.setOnClickListener(v -> {
+            int aktuellePosition = holder.getBindingAdapterPosition();
+            if (aktuellePosition != RecyclerView.NO_POSITION && klickListener != null) {
+                klickListener.essensplanAngeklickt(essensplaene.get(aktuellePosition));
+            }
+        });
     }
 
     // Anzahl der anzuzeigenden Essenspläne
@@ -68,10 +77,17 @@ public class EssensplanAdapter extends RecyclerView.Adapter<EssensplanAdapter.Es
         return start + " – " + ende;
     }
 
+    // Callback für die Auswahl eines Essensplans
+    public interface OnEssensplanClickListener {
+        void essensplanAngeklickt(Essensplan essensplan);
+    }
+
     // ViewHolder hält die Ansichten eines Listeneintrags
     static class EssensplanViewHolder extends RecyclerView.ViewHolder {
+
         private final ImageView ivEssensplanBild;
         private final TextView tvEssensplanZeitraum;
+
         EssensplanViewHolder(@NonNull View itemView) {
             super(itemView);
             ivEssensplanBild = itemView.findViewById(R.id.ivEssensplanBild);
