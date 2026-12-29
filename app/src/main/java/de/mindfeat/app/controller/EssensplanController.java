@@ -6,6 +6,7 @@ import de.mindfeat.app.model.vermittler.EssensplanVermittler;
 import de.mindfeat.app.model.vermittler.RezeptVermittler;
 
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.Executor;
 
 public class EssensplanController {
@@ -60,6 +61,11 @@ public class EssensplanController {
     // Rezeptvorschläge und freie Einträge für die Eingabe suchen
     public void essensplanEintraegeAbrufen(String suchtext, Callback<List<Rezept>> callback) {
         ausfuehren(() -> essensplanVermittler.essensplanEintraegeAbrufen(suchtext), callback);
+    }
+
+    // Standardportionen für mehrere Essenseinträge anhand ihrer Titel ermitteln
+    public void standardPortionenFuerTitelAbrufen(List<String> titel, Callback<Map<String, Integer>> callback) {
+        ausfuehren(() -> essensplanVermittler.standardPortionenFuerTitelAbrufen(titel), callback);
     }
 
     // Ein Rezept an einem bestimmten Datum zum Essensplan hinzufügen

@@ -91,6 +91,8 @@ public class EssensplanErstellenActivity extends AppCompatActivity {
     private boolean bearbeitungsmodus = false;
     private boolean datenWerdenGeladen = false;
     private final Map<LocalDate, String> zwischengespeicherteTagesEingaben = new HashMap<>();
+    private final Map<String, Integer> portionswerte = new HashMap<>();
+    private final Map<String, Integer> standardPortionen = new HashMap<>();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -148,6 +150,9 @@ public class EssensplanErstellenActivity extends AppCompatActivity {
                         for (EssensplanVermittler.InhaltMitRezept eintrag : details.getEintraege()) {
                             LocalDate datum = LocalDate.parse(eintrag.getEintrag().getDatum());
                             String titel = eintrag.getRezeptDetails().getRezept().getTitel();
+                            String schluessel = portionsSchluessel(datum, titel);
+                            portionswerte.put(schluessel, eintrag.getEintrag().getPortionen());
+                            standardPortionen.put(schluessel, eintrag.getEintrag().getRezeptPortionen());
                             List<String> titelAmTag = titelNachDatum.get(datum);
                             if (titelAmTag == null) {
                                 titelAmTag = new ArrayList<>();
@@ -465,6 +470,9 @@ public class EssensplanErstellenActivity extends AppCompatActivity {
                 return;
             }
             Rezept ausgewaehlt = tagesEintrag.vorschlaege.get(position);
+            String schluessel = portionsSchluessel(tagesEintrag.datum, ausgewaehlt.getTitel());
+            standardPortionen.put(schluessel, ausgewaehlt.getPortionen());
+            portionswerte.putIfAbsent(schluessel, ausgewaehlt.getPortionen());
             String bisherigerText = rezeptEingabefeld.getText().toString();
             int start = tagesEintrag.vorschlagStart;
             int ende = tagesEintrag.vorschlagEnde;
@@ -563,6 +571,11 @@ public class EssensplanErstellenActivity extends AppCompatActivity {
             popupWindow.dismiss();
             zielDatumVorschlagsGenerierung = tagesEintrag.datum;
             vorschlagsDialogOeffnen();
+        });
+        View portionenAnpassen = popupView.findViewById(R.id.zeilePortionenAnpassen);
+        portionenAnpassen.setOnClickListener(v -> {
+            popupWindow.dismiss();
+            portionsDialogOeffnen(tagesEintrag);
         });
         tagesplanAktionsPopup = popupWindow;
         popupWindow.showAsDropDown(anker, 0, 0, Gravity.END);
@@ -680,6 +693,11 @@ public class EssensplanErstellenActivity extends AppCompatActivity {
         });
     }
 
+    // Hilfsmethode: Schlüssel für die Portionsangabe
+    private String portionsSchluessel(LocalDate datum, String titel) {
+        return datum.toString() + "#" + titel.trim();
+    }
+
     // Essensplan einschließlich aller ausgewählten Mahlzeiten speichern
     private void essensplanSpeichern() {
         if (startDatum == null || endDatum == null) {
@@ -695,7 +713,9 @@ public class EssensplanErstellenActivity extends AppCompatActivity {
                 if (bereinigterTitel.isEmpty()) {
                     continue;
                 }
-                eintraege.add(new EssensplanVermittler.EintragAngabe(tagesEintrag.datum.toString(), null, bereinigterTitel));
+                String schluessel = portionsSchluessel(tagesEintrag.datum, bereinigterTitel);
+                Integer portionen = portionswerte.get(schluessel);
+                eintraege.add(new EssensplanVermittler.EintragAngabe(tagesEintrag.datum.toString(), null, bereinigterTitel, portionen));
             }
         }
         Essensplan essensplan = new Essensplan(startDatum.toString(), endDatum.toString(), 1);
@@ -1151,6 +1171,96 @@ public class EssensplanErstellenActivity extends AppCompatActivity {
         for (int i = 0; i < vorschlagsBloecke.size(); i++) {
             vorschlagsBloecke.get(i).titel.setText("Rezept " + (i + 1));
         }
+    }
+
+    // Öffnet den Portionsdialog und lädt zunächst die Standardportionen der Titel
+    private void portionsDialogOeffnen(TagesEintrag tagesEintrag) {
+        List<String> rezepteAmTag = new ArrayList<>();
+        String[] titel = tagesEintrag.eingabe.getText().toString().split(",");
+        for (String einzelnerTitel : titel) {
+            String bereinigterTitel = einzelnerTitel.trim();
+            if (!bereinigterTitel.isEmpty()) {
+                rezepteAmTag.add(bereinigterTitel);
+            }
+        }
+        if (rezepteAmTag.isEmpty()) {
+            Toast.makeText(this, "Bitte füge zuerst einen Eintrag hinzu.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        essensplanController.standardPortionenFuerTitelAbrufen(rezepteAmTag, new EssensplanController.Callback<>() {
+                    @Override
+                    public void beiErfolg(Map<String, Integer> standardwerte) {
+                        if (isFinishing() || isDestroyed()) {
+                            return;
+                        }
+                        for (String rezeptTitel : rezepteAmTag) {
+                            String schluessel = portionsSchluessel(tagesEintrag.datum, rezeptTitel);
+                            String normalisierterTitel = rezeptTitel.trim().toLowerCase(Locale.ROOT);
+                            int standard = standardwerte.getOrDefault(normalisierterTitel, 1);
+                            standardPortionen.put(schluessel, standard);
+                            portionswerte.putIfAbsent(schluessel, standard);
+                        }
+                        portionsDialogAnzeigen(tagesEintrag, rezepteAmTag);
+                    }
+                    @Override
+                    public void beiFehler(Exception exception) {
+                        if (isFinishing() || isDestroyed()) {
+                            return;
+                        }
+                        Toast.makeText(EssensplanErstellenActivity.this, "Die Portionsgrößen konnten nicht geladen werden.", Toast.LENGTH_SHORT).show();
+                    }
+                }
+        );
+    }
+
+
+    // Zeigt die Portionsgrößen eines Tages im MINDFEAT-Dialog an
+    private void portionsDialogAnzeigen(TagesEintrag tagesEintrag, List<String> rezepteAmTag) {
+        View dialog = findViewById(R.id.layoutPortionenDialog);
+        LinearLayout layoutEintraege = dialog.findViewById(R.id.layoutPortionenEintraege);
+        layoutEintraege.removeAllViews();
+        List<EditText> portionsEingaben = new ArrayList<>();
+        for (String rezeptTitel : rezepteAmTag) {
+            String schluessel = portionsSchluessel(tagesEintrag.datum, rezeptTitel);
+            int aktuellePortionen = portionswerte.getOrDefault(schluessel, standardPortionen.getOrDefault(schluessel, 1));
+            View rezeptZeile = LayoutInflater.from(this).inflate(R.layout.portionen_eintrag, layoutEintraege, false);
+            TextView rezeptName = rezeptZeile.findViewById(R.id.tvPortionenRezeptname);
+            EditText portionenEingabe = rezeptZeile.findViewById(R.id.etPortionenAnzahl);
+            rezeptName.setText(rezeptTitel);
+            portionenEingabe.setText(String.valueOf(aktuellePortionen));
+            layoutEintraege.addView(rezeptZeile);
+            portionsEingaben.add(portionenEingabe);
+        }
+        dialog.findViewById(R.id.btnPortionenAbbrechen).setOnClickListener(v ->
+                dialog.setVisibility(View.GONE));
+        dialog.findViewById(R.id.btnPortionenSpeichern).setOnClickListener(v -> {
+            List<Integer> neuePortionen = new ArrayList<>();
+            for (EditText eingabe : portionsEingaben) {
+                String wert = eingabe.getText().toString().trim();
+                if (wert.isEmpty()) {
+                    eingabe.setError("Bitte gib eine Anzahl an.");
+                    return;
+                }
+                int anzahl;
+                try {
+                    anzahl = Integer.parseInt(wert);
+                } catch (NumberFormatException exception) {
+                    eingabe.setError("Ungültige Anzahl.");
+                    return;
+                }
+                if (anzahl < 1) {
+                    eingabe.setError("Mindestens 1 Portion erforderlich.");
+                    return;
+                }
+                neuePortionen.add(anzahl);
+            }
+            for (int i = 0; i < rezepteAmTag.size(); i++) {
+                String schluessel = portionsSchluessel(tagesEintrag.datum, rezepteAmTag.get(i));
+                portionswerte.put(schluessel, neuePortionen.get(i));
+            }
+            dialog.setVisibility(View.GONE);
+        });
+        dialog.setVisibility(View.VISIBLE);
     }
 
     @Override

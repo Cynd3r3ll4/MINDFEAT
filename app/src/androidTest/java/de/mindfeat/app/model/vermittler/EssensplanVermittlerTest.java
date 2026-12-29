@@ -16,6 +16,7 @@ import org.junit.runner.RunWith;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 import de.mindfeat.app.model.datengrundlage.TestDatenbank;
 import de.mindfeat.app.model.datengrundlage.dao.EssensplanDAO;
@@ -525,5 +526,81 @@ public class EssensplanVermittlerTest {
         List<Rezept> gefiltert = essensplanVermittler.essensplanEintraegeAbrufen("gehen");
         assertEquals(1, gefiltert.size());
         assertEquals("Essen gehen", gefiltert.get(0).getTitel());
+    }
+
+    // Individuelle Portionszahlen werden beim Anlegen eines Essensplans gespeichert
+    @Test
+    public void essensplanAnlegenSpeichertIndividuellePortionen() {
+        int rezeptId = rezeptAnlegen("Kartoffelsuppe", 2);
+        Essensplan essensplan = new Essensplan("2026-11-01", "2026-11-07", 6);
+        List<EssensplanVermittler.EintragAngabe> eintraege = Collections.singletonList(new EssensplanVermittler.EintragAngabe("2026-11-03", rezeptId, null, 4));
+        int essensplanId = (int) essensplanVermittler.anlegenMitEintraegen(essensplan, eintraege);
+        List<InhaltEssensplan> gespeicherteEintraege = inhaltEssensplanDAO.nachEssensplanIdAbrufen(essensplanId);
+        assertEquals(1, gespeicherteEintraege.size());
+        assertEquals(4, gespeicherteEintraege.get(0).getPortionen());
+        assertEquals(2, gespeicherteEintraege.get(0).getRezeptPortionen());
+    }
+
+    // Individuelle Portionszahlen können bei der Planbearbeitung geändert werden
+    @Test
+    public void bearbeitenMitEintraegenAendertIndividuellePortionen() {
+        int essensplanId = essensplanAnlegen();
+        int rezeptId = rezeptAnlegen("Kartoffelsuppe", 2);
+        long eintragId = essensplanVermittler.inhaltHinzufuegen(essensplanId, rezeptId, "2026-11-03");
+        Essensplan essensplan = essensplanDAO.nachIdAbrufen(essensplanId);
+        List<EssensplanVermittler.EintragAngabe> neueEintraege = Collections.singletonList(new EssensplanVermittler.EintragAngabe("2026-11-03", rezeptId, null, 5));
+        essensplanVermittler.bearbeitenMitEintraegen(essensplan, neueEintraege);
+        InhaltEssensplan gespeicherterEintrag = inhaltEssensplanDAO.nachIdAbrufen((int) eintragId);
+        assertNotNull(gespeicherterEintrag);
+        assertEquals(5, gespeicherterEintrag.getPortionen());
+        assertEquals(2, gespeicherterEintrag.getRezeptPortionen());
+    }
+
+    // Ein neues Rezept erhält bei der Bearbeitung zunächst seine Standardportionen
+    @Test
+    public void neuesRezeptUebernimmtStandardportionenTrotzIndividuellerAlterPortionen() {
+        int essensplanId = essensplanAnlegen();
+        int altesRezeptId = rezeptAnlegen("Kartoffelsuppe", 2);
+        int neuesRezeptId = rezeptAnlegen("Gemüseeintopf", 5);
+        long alterEintragId = essensplanVermittler.inhaltHinzufuegen(essensplanId, altesRezeptId, "2026-11-03");
+        essensplanVermittler.portionenAendern((int) alterEintragId, 4);
+        Essensplan essensplan = essensplanDAO.nachIdAbrufen(essensplanId);
+        List<EssensplanVermittler.EintragAngabe> neueEintraege = Collections.singletonList(new EssensplanVermittler.EintragAngabe("2026-11-03", neuesRezeptId, null));
+        essensplanVermittler.bearbeitenMitEintraegen(essensplan, neueEintraege);
+        List<InhaltEssensplan> gespeicherteEintraege = inhaltEssensplanDAO.nachEssensplanIdAbrufen(essensplanId);
+        assertEquals(1, gespeicherteEintraege.size());
+        InhaltEssensplan neuerEintrag = gespeicherteEintraege.get(0);
+        assertEquals(neuesRezeptId, neuerEintrag.getRezeptId());
+        assertEquals(5, neuerEintrag.getPortionen());
+        assertEquals(5, neuerEintrag.getRezeptPortionen());
+    }
+
+    // Eine individuelle Portionszahl muss mindestens 1 betragen
+    @Test
+    public void eintragAngabeLehntUngueltigePortionszahlAb() {
+        boolean fehlerAusgeloest = false;
+        try {
+            new EssensplanVermittler.EintragAngabe("2026-11-03", 1, null, 0);
+        } catch (IllegalArgumentException exception) {
+            fehlerAusgeloest = true;
+        }
+        assertTrue("Eine Portionszahl unter 1 muss abgelehnt werden.", fehlerAusgeloest);
+    }
+
+    // Vollständige Rezepte erhalten ihre Standardportionen, freie Einträge eine Portion
+    @Test
+    public void standardPortionenWerdenAnhandDerTitelErmittelt() {
+        rezeptAnlegen("Kartoffelsuppe", 2);
+
+        Map<String, Integer> portionen =
+                essensplanVermittler.standardPortionenFuerTitelAbrufen(
+                        Arrays.asList(
+                                "Kartoffelsuppe",
+                                "Essen gehen"
+                        )
+                );
+
+        assertEquals(Integer.valueOf(2), portionen.get("kartoffelsuppe"));
+        assertEquals(Integer.valueOf(1), portionen.get("essen gehen"));
     }
 }

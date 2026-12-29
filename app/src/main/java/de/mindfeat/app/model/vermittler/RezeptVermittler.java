@@ -300,6 +300,13 @@ public class RezeptVermittler {
         return rezeptDAO.fuerEssensplanNachSuchtextAbrufen(suchtext.trim());
     }
 
+    // Ein vollständiges Rezept anhand seines exakten Titels abrufen
+    public Rezept nachTitelMitZutatenAbrufen(String titel) {
+        if (titel == null || titel.trim().isEmpty()) {
+            return null;
+        }
+        return rezeptDAO.nachTitelMitZutatenAbrufen(titel.trim());
+    }
 
     // Einen freien Essenseintrag wiederverwenden oder neu anlegen
     public Rezept freienEintragNachTitelAbrufenOderAnlegen(String titel) {

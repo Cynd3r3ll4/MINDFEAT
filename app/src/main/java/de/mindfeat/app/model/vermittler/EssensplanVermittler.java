@@ -17,6 +17,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
@@ -53,6 +54,25 @@ public class EssensplanVermittler {
         return id;
     }
 
+    // Standardportionen für mehrere Essenseinträge anhand ihrer Titel ermitteln
+    public Map<String, Integer> standardPortionenFuerTitelAbrufen(List<String> titel) {
+        Map<String, Integer> ergebnis = new HashMap<>();
+        if (titel == null) {
+            return ergebnis;
+        }
+        for (String einzelnerTitel : titel) {
+            if (einzelnerTitel == null || einzelnerTitel.trim().isEmpty()) {
+                continue;
+            }
+            String bereinigterTitel = einzelnerTitel.trim();
+            String schluessel = bereinigterTitel.toLowerCase(Locale.ROOT);
+            Rezept rezept = rezeptVermittler.nachTitelMitZutatenAbrufen(bereinigterTitel);
+            int portionen = rezept != null ? rezept.getPortionen() : 1;
+            ergebnis.put(schluessel, portionen);
+        }
+        return ergebnis;
+    }
+
     // Essensplan einschließlich aller Tages-Einträge speichern
     public long anlegenMitEintraegen(Essensplan essensplan, List<EintragAngabe> eintraege) {
         if (essensplan == null) {
@@ -77,7 +97,14 @@ public class EssensplanVermittler {
                     Rezept rezept = rezeptVermittler.freienEintragNachTitelAbrufenOderAnlegen(angabe.getTitel());
                     rezeptId = rezept.getId();
                 }
-                inhaltHinzufuegen((int) essensplanId[0], rezeptId, angabe.getDatum());
+                RezeptVermittler.RezeptDetails rezeptDetails = rezeptVermittler.nachIdMitDetailsAbrufen(rezeptId);
+                if (rezeptDetails == null) {
+                    throw new IllegalArgumentException("Das ausgewählte Rezept existiert nicht.");
+                }
+                int standardPortionen = rezeptDetails.getRezept().getPortionen();
+                int portionen = angabe.getPortionen() != null ? angabe.getPortionen() : standardPortionen;
+                InhaltEssensplan neuerEintrag = new InhaltEssensplan((int) essensplanId[0], rezeptId, angabe.getDatum(), portionen, standardPortionen);
+                inhaltEssensplanDAO.einfuegen(neuerEintrag);
             }
         });
         return essensplanId[0];
@@ -145,6 +172,9 @@ public class EssensplanVermittler {
                     ArrayDeque<InhaltEssensplan> passendeAlteintraege = alteEintraegeNachSchluessel.get(schluessel);
                     if (passendeAlteintraege != null && !passendeAlteintraege.isEmpty()) {
                         InhaltEssensplan bestehenderEintrag = passendeAlteintraege.removeFirst();
+                        if (angabe.getPortionen() != null) {
+                            bestehenderEintrag.setPortionen(angabe.getPortionen());
+                        }
                         zuSpeicherndeEintraege.add(bestehenderEintrag);
                     } else {
                         RezeptVermittler.RezeptDetails rezeptDetails = rezeptVermittler.nachIdMitDetailsAbrufen(rezeptId);
@@ -152,7 +182,8 @@ public class EssensplanVermittler {
                             throw new IllegalArgumentException("Das ausgewählte Rezept existiert nicht.");
                         }
                         int standardPortionen = rezeptDetails.getRezept().getPortionen();
-                        InhaltEssensplan neuerEintrag = new InhaltEssensplan(essensplanId, rezeptId, angabe.getDatum(), standardPortionen, standardPortionen);
+                        int portionen = angabe.getPortionen() != null ? angabe.getPortionen() : standardPortionen;
+                        InhaltEssensplan neuerEintrag = new InhaltEssensplan(essensplanId, rezeptId, angabe.getDatum(), portionen, standardPortionen);
                         zuSpeicherndeEintraege.add(neuerEintrag);
                     }
                 }
@@ -161,6 +192,8 @@ public class EssensplanVermittler {
             for (InhaltEssensplan eintrag : zuSpeicherndeEintraege) {
                 if (eintrag.getId() == 0) {
                     inhaltEssensplanDAO.einfuegen(eintrag);
+                } else {
+                    inhaltEssensplanDAO.aktualisieren(eintrag);
                 }
             }
             for (ArrayDeque<InhaltEssensplan> verbleibendeEintraege : alteEintraegeNachSchluessel.values()) {
@@ -296,45 +329,18 @@ public class EssensplanVermittler {
     }
 
     // Vorschläge für den gesamten Zeitraum anhand der unabhängigen Blöcke generieren
-    public List<List<String>> vorschlaegeFuerZeitraumErmitteln(
-            List<List<Integer>> kategorienProBlock,
-            List<Boolean> nachhaltigkeitProBlock,
-            List<List<String>> vorhandeneTitelProTag) {
-
-        return vorschlaegeInternErmitteln(
-                kategorienProBlock,
-                nachhaltigkeitProBlock,
-                vorhandeneTitelProTag,
-                null
-        );
+    public List<List<String>> vorschlaegeFuerZeitraumErmitteln(List<List<Integer>> kategorienProBlock, List<Boolean> nachhaltigkeitProBlock, List<List<String>> vorhandeneTitelProTag) {
+        return vorschlaegeInternErmitteln(kategorienProBlock, nachhaltigkeitProBlock, vorhandeneTitelProTag, null);
     }
 
 
     // Vorschläge für einen einzelnen Tag anhand der unabhängigen Blöcke generieren
-    public List<List<String>> vorschlaegeFuerTagErmitteln(
-            List<List<Integer>> kategorienProBlock,
-            List<Boolean> nachhaltigkeitProBlock,
-            List<String> vorhandeneTitelAmTag,
-            List<String> alleVorhandenenTitel) {
-
+    public List<List<String>> vorschlaegeFuerTagErmitteln(List<List<Integer>> kategorienProBlock, List<Boolean> nachhaltigkeitProBlock, List<String> vorhandeneTitelAmTag, List<String> alleVorhandenenTitel) {
         List<List<String>> vorhandeneTitelProTag = new ArrayList<>();
-
-        vorhandeneTitelProTag.add(
-                vorhandeneTitelAmTag == null
-                        ? new ArrayList<>()
-                        : new ArrayList<>(vorhandeneTitelAmTag)
-        );
-
-        List<List<String>> ergebnis = vorschlaegeInternErmitteln(
-                kategorienProBlock,
-                nachhaltigkeitProBlock,
-                vorhandeneTitelProTag,
-                alleVorhandenenTitel
-        );
-
+        vorhandeneTitelProTag.add(vorhandeneTitelAmTag == null ? new ArrayList<>() : new ArrayList<>(vorhandeneTitelAmTag));
+        List<List<String>> ergebnis = vorschlaegeInternErmitteln(kategorienProBlock, nachhaltigkeitProBlock, vorhandeneTitelProTag, alleVorhandenenTitel);
         return ergebnis;
     }
-
 
     // Gemeinsame Vorschlagslogik für Zeitraum- und Tagesgenerierung
     private List<List<String>> vorschlaegeInternErmitteln(List<List<Integer>> kategorienProBlock, List<Boolean> nachhaltigkeitProBlock, List<List<String>> vorhandeneTitelProTag, List<String> nachhaltigkeitsStartTitel) {
@@ -535,23 +541,30 @@ public class EssensplanVermittler {
         private final String datum;
         private final Integer rezeptId;
         private final String titel;
+        private final Integer portionen;
 
         public EintragAngabe(String datum, Integer rezeptId, String titel) {
+            this(datum, rezeptId, titel, null);
+        }
+
+        public EintragAngabe(String datum, Integer rezeptId, String titel, Integer portionen) {
             if (datum == null || datum.trim().isEmpty()) {
                 throw new IllegalArgumentException("Ein Datum muss angegeben werden.");
             }
             LocalDate.parse(datum);
             if (rezeptId != null && rezeptId < 1) {
-                throw new IllegalArgumentException(
-                        "Die Rezept-ID muss größer als 0 sein.");
+                throw new IllegalArgumentException("Die Rezept-ID muss größer als 0 sein.");
             }
             if (rezeptId == null && (titel == null || titel.trim().isEmpty())) {
-                throw new IllegalArgumentException(
-                        "Ein Rezept oder eine freie Bezeichnung muss angegeben werden.");
+                throw new IllegalArgumentException("Ein Rezept oder eine freie Bezeichnung muss angegeben werden.");
+            }
+            if (portionen != null && portionen < 1) {
+                throw new IllegalArgumentException("Die Anzahl der Portionen muss mindestens 1 sein.");
             }
             this.datum = datum;
             this.rezeptId = rezeptId;
             this.titel = titel == null ? null : titel.trim();
+            this.portionen = portionen;
         }
         public String getDatum() {
             return datum;
@@ -561,6 +574,9 @@ public class EssensplanVermittler {
         }
         public String getTitel() {
             return titel;
+        }
+        public Integer getPortionen() {
+            return portionen;
         }
     }
 

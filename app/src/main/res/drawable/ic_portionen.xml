@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+
+    <!-- Griff der Servierglocke -->
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M12,2.5a1.5,1.5 0,1 0,0 3a1.5,1.5 0,0 0,0 -3z" />
+
+    <!-- Glockenhaube -->
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M3,17.5c0,-5 4,-9 9,-9s9,4 9,9H3z" />
+
+    <!-- Tellerkante -->
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M2,18.5h20v1.5H2z" />
+
+    <!-- Tellerfuß -->
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M5,21h14v1H5z" />
+
+</vector>

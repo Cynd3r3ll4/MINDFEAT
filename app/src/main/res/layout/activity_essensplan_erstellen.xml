@@ -290,4 +290,10 @@
         layout="@layout/dialog_vorschlaege_anpassen"
         android:visibility="gone" />
 
+    <!-- Overlay für die Anpassung der Portionsgrößen -->
+    <include
+        android:id="@+id/layoutPortionenDialog"
+        layout="@layout/dialog_portionen_anpassen"
+        android:visibility="gone" />
+
 </FrameLayout>
