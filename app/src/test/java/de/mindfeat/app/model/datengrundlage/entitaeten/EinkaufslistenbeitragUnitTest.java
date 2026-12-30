@@ -68,11 +68,13 @@ public class EinkaufslistenbeitragUnitTest {
         assertNull(beitrag.getMenge());
     }
 
-    // Eine Menge muss positiv sein
+    // Eine Menge darf 0 oder negativ sein (z. B. für manuelle Abzüge/Anpassungen)
     @Test
-    public void ungueltigeMengeVerhindern() {
-        assertThrows(IllegalArgumentException.class, () -> new Einkaufslistenbeitrag(1, 2, 0.0));
-        assertThrows(IllegalArgumentException.class, () -> new Einkaufslistenbeitrag(1, 2, -5.0));
+    public void negativeOderNullMengeErlauben() {
+        Einkaufslistenbeitrag beitragNull = new Einkaufslistenbeitrag(1, 2, 0.0);
+        assertEquals(0.0, beitragNull.getMenge(), 0.001);
+        Einkaufslistenbeitrag beitragNegativ = new Einkaufslistenbeitrag(1, 2, -5.0);
+        assertEquals(-5.0, beitragNegativ.getMenge(), 0.001);
     }
 
     // Unendliche und nicht endliche Mengen verhindern

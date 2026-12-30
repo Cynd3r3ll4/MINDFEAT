@@ -53,8 +53,8 @@ Die Anwendung arbeitet vollständig lokal auf dem Endgerät. Dies garantiert ein
 
 ### 📊 Statistiken und Auswertungen
 * Erfassung und Auswertung des Koch und Essverhaltens
-* Automatische Ermittlung der beliebtesten Gerichte
-* Auswertung über konfigurierbare Statistikzeiträume zur Reflexion
+* Automatische Ermittlung der beliebtesten Gerichte (Top 3)
+* Automatisch berechnete Zeitraumbildung und jährlicher Rückblick zur Reflexion
 
 <br />
 
@@ -173,7 +173,7 @@ app/src/main/java/de/mindfeat/app/
 
 1. **Repository klonen**
    ```bash
-   git clone https://github.com/user/MINDFEAT.git
+   git clone https://github.com/Cynd3r3ll4/MINDFEAT.git
    ```
 
 2. **Projekt in Android Studio öffnen**
@@ -190,23 +190,23 @@ app/src/main/java/de/mindfeat/app/
 <a id="qualitaet"></a>
 ## 🧪 Qualitätssicherung und Tests
 
-Das Projekt verfügt über eine umfassende Testabdeckung auf mehreren Ebenen:
+Die Qualitätssicherung erfolgt durch automatisierte Tests auf mehreren Ebenen. Dabei werden sowohl einzelne Datenmodelle und Hilfsfunktionen als auch das Zusammenspiel der Anwendungskomponenten überprüft.
 
-* **Einheitentests (Unit Tests)**
-  Tests für die Geschäftslogik in der Vermittler Schicht sowie für die Controller Logik.
+* **Lokale Unit Tests (`app/src/test/java`)**
+  Prüfung der Datenklassen, Entitäten und isolierter Hilfsfunktionen, beispielsweise der Validierung von Rezepten, Zutaten, Mengen und Datumsangaben.
 
-* **Datenbanktests (DAO Tests)**
-  Automatisierte Integrationstests für alle DAOs unter Verwendung einer flüchtigen In Memory Testdatenbank.
+* **Instrumentierte Android Tests (`app/src/androidTest/java`)**
+  Überprüfung der Controller und Vermittlerlogik sowie der Room Datenbank und ihrer DAOs unter Verwendung einer flüchtigen In Memory Testdatenbank.
 
-* **Oberflächentests (Espresso Tests)**
-  Instrumentierte UI Tests zur Überprüfung der Benutzerführung, Formulareingaben und Navigationsstrukturen.
+* **UI und Espresso Tests (`app/src/androidTest/java`)**
+  Überprüfung ausgewählter Benutzerabläufe, insbesondere der Navigation, Rezeptverwaltung und Essensplanung.
+
+Die Tests bieten eine breite Testabdeckung der zentralen Komponenten und Kernfunktionalitäten der Rezeptverwaltung, Essensplanung, Einkaufslistenverwaltung und Statistik.
 
 ### Tests ausführen
 
-Innerhalb von Android Studio können die Testsuiten wie folgt gestartet werden:
-
-* **Lokale Unit Tests**: Rechtsklick auf den Ordner `app/src/test/java` und Auswahl von `Run Tests`
-* **Android Instrumentationstests**: Rechtsklick auf den Ordner `app/src/androidTest/java` und Auswahl von `Run Tests`
+* **Lokale Unit Tests**: `app/src/test/java`
+* **Instrumentierte Android Tests**: `app/src/androidTest/java`
 
 <br />
 
