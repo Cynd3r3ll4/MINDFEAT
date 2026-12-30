@@ -358,14 +358,18 @@ public class RezeptVermittler {
         return kategorieDAO.alleAbrufen();
     }
 
-    // Eine vorhandene Zutat unabhängig von Groß-/Kleinschreibung finden
+    // Eine vorhandene Zutat unabhängig von Groß-/Kleinschreibung finden und bei Bedarf die gespeicherte Schreibweise korrigieren
     private Zutat zutatNachNameFinden(String name) {
         if (name == null || name.trim().isEmpty()) {
             return null;
         }
-        String gesuchterName = name.trim();
+        String gesuchterName = new Zutat(name).getName();
         for (Zutat zutat : zutatDAO.alleAbrufen()) {
             if (zutat.getName().equalsIgnoreCase(gesuchterName)) {
+                if (!zutat.getName().equals(gesuchterName)) {
+                    zutat.setName(gesuchterName);
+                    zutatDAO.aktualisieren(zutat);
+                }
                 return zutat;
             }
         }

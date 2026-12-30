@@ -1141,7 +1141,7 @@ public class EssensplanErstellenActivity extends AppCompatActivity {
         ListPopupWindow popup = new ListPopupWindow(this);
         popup.setAnchorView(kategorienEingabe);
         popup.setAdapter(adapter);
-        popup.setModal(true);
+        popup.setModal(false);
         popup.setHeight(ListPopupWindow.WRAP_CONTENT);
         popup.setBackgroundDrawable(androidx.appcompat.content.res.AppCompatResources.getDrawable(this, R.drawable.bg_autocomplete_vorschlag));
         AutocompleteHelfer.dropdownEinrichten(kategorienEingabe);

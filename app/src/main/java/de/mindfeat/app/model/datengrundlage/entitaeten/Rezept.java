@@ -44,13 +44,14 @@ public class Rezept {
         return titel;
     }
 
+    // Titel (Pflichtfeld, erster Buchstabe wird großgeschrieben)
     public void setTitel(String titel) {
         if (titel == null || titel.trim().isEmpty()) {
-            throw new IllegalArgumentException(
-                    "Bitte gib deinem Rezept einen Titel."
-            );
+            throw new IllegalArgumentException("Bitte gib deinem Rezept einen Titel.");
         }
-        this.titel = titel.trim();
+        String bereinigt = titel.trim();
+        int ersterCodePoint = bereinigt.codePointAt(0);
+        this.titel = new String(Character.toChars(Character.toUpperCase(ersterCodePoint))) + bereinigt.substring(Character.charCount(ersterCodePoint));
     }
 
     // Bildpfad (optional)

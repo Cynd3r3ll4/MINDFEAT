@@ -77,8 +77,8 @@
                     android:layout_marginEnd="8dp"
                     android:layout_weight="1"
                     android:minHeight="52dp"
-                    android:paddingLeft="8dp"
-                    android:paddingRight="8dp"
+                    android:paddingLeft="4dp"
+                    android:paddingRight="4dp"
                     android:text="@string/abbrechen" />
 
                 <com.google.android.material.button.MaterialButton
@@ -89,8 +89,8 @@
                     android:layout_marginStart="8dp"
                     android:layout_weight="1"
                     android:minHeight="52dp"
-                    android:paddingLeft="8dp"
-                    android:paddingRight="8dp"
+                    android:paddingLeft="4dp"
+                    android:paddingRight="4dp"
                     android:text="@string/speichern" />
 
             </LinearLayout>

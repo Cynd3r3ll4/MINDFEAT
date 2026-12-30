@@ -7,6 +7,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
+import android.text.method.DigitsKeyListener;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.AutoCompleteTextView;
@@ -167,7 +168,7 @@ public class RezeptErstellenActivity extends AppCompatActivity {
         kategorienPopup = new ListPopupWindow(this);
         kategorienPopup.setAnchorView(etKategorien);
         kategorienPopup.setAdapter(kategorienAdapter);
-        kategorienPopup.setModal(true);
+        kategorienPopup.setModal(false);
         kategorienPopup.setHeight(ListPopupWindow.WRAP_CONTENT);
         AutocompleteHelfer.dropdownEinrichten(etKategorien);
         kategorienPopup.setBackgroundDrawable(ContextCompat.getDrawable(this, R.drawable.bg_autocomplete_vorschlag));
@@ -510,6 +511,7 @@ public class RezeptErstellenActivity extends AppCompatActivity {
         zeile.setClipToPadding(false);
         zeile.setPadding(dp(3), 0, dp(3), 0);
         EditText menge = neuesEingabefeld("Menge", android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        menge.setKeyListener(DigitsKeyListener.getInstance("0123456789.,"));
         AutoCompleteTextView einheit = neuesAutoCompleteEingabefeld("Einheit", android.text.InputType.TYPE_CLASS_TEXT);
         einheitenAdapterSetzen(einheit);
         AutoCompleteTextView zutat = neuesAutoCompleteEingabefeld("Zutat", android.text.InputType.TYPE_CLASS_TEXT);
@@ -678,7 +680,6 @@ public class RezeptErstellenActivity extends AppCompatActivity {
                 zutatenFelder.get(0).setError(getString(R.string.rezept_fehler_zutaten_pflicht));
                 zutatenFelder.get(0).requestFocus();
             }
-            Toast.makeText(this, R.string.rezept_fehler_zutaten_pflicht, Toast.LENGTH_LONG).show();
             return;
         }
         List<String> kategorien = kategorienZusammenstellen();

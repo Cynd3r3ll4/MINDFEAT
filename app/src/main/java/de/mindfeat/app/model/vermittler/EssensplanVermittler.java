@@ -210,6 +210,19 @@ public class EssensplanVermittler {
         return essensplanDAO.alleAbrufen();
     }
 
+    // Essenspläne abrufen, deren Enddatum vor dem Stichtag liegt
+    public List<Essensplan> abgelaufeneAbrufen(String stichtag) {
+        if (stichtag == null || stichtag.trim().isEmpty()) {
+            throw new IllegalArgumentException("Ein gültiger Stichtag muss angegeben werden.");
+        }
+        try {
+            LocalDate.parse(stichtag);
+        } catch (DateTimeParseException exception) {
+            throw new IllegalArgumentException("Der Stichtag ist ungültig.", exception);
+        }
+        return essensplanDAO.vorEnddatumAbrufen(stichtag);
+    }
+
     // Einen Plan inkl. Mahlzeiten und Rezeptdetails aufrufen
     public EssensplanDetails nachIdMitDetailsAbrufen(int essensplanId) {
         pruefeId(essensplanId, "Essensplan-ID");

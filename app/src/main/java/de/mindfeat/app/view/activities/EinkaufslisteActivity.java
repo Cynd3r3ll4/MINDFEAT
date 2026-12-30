@@ -234,7 +234,6 @@ public class EinkaufslisteActivity extends AppCompatActivity {
             return false;
         });
         etEinheit.setOnEditorActionListener((v, actionId, event) -> {
-            Toast.makeText(this, "Enter erkannt: actionId=" + actionId, Toast.LENGTH_LONG).show();
             etEinheit.dismissDropDown();
             eingabeBeenden(etEinheit);
             return true;

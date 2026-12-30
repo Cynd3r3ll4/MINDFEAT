@@ -2,6 +2,7 @@ package de.mindfeat.app.controller;
 
 import de.mindfeat.app.model.datengrundlage.entitaeten.Essensplan;
 import de.mindfeat.app.model.datengrundlage.entitaeten.Rezept;
+import de.mindfeat.app.model.vermittler.EinkaufslisteVermittler;
 import de.mindfeat.app.model.vermittler.EssensplanVermittler;
 import de.mindfeat.app.model.vermittler.RezeptVermittler;
 
@@ -14,14 +15,18 @@ public class EssensplanController {
     private final EssensplanVermittler essensplanVermittler;
     private final Executor hintergrundExecutor;
     private final Executor rueckgabeExecutor;
+    private final EinkaufslisteVermittler einkaufslisteVermittler;
 
     public EssensplanController(EssensplanVermittler essensplanVermittler, Executor hintergrundExecutor, Executor rueckgabeExecutor) {
-        if (essensplanVermittler == null
-                || hintergrundExecutor == null
-                || rueckgabeExecutor == null) {
+        this(essensplanVermittler, null, hintergrundExecutor, rueckgabeExecutor);
+    }
+
+    public EssensplanController(EssensplanVermittler essensplanVermittler, EinkaufslisteVermittler einkaufslisteVermittler, Executor hintergrundExecutor, Executor rueckgabeExecutor) {
+        if (essensplanVermittler == null || hintergrundExecutor == null || rueckgabeExecutor == null) {
             throw new IllegalArgumentException("Vermittler und Executoren müssen angegeben werden.");
         }
         this.essensplanVermittler = essensplanVermittler;
+        this.einkaufslisteVermittler = einkaufslisteVermittler;
         this.hintergrundExecutor = hintergrundExecutor;
         this.rueckgabeExecutor = rueckgabeExecutor;
     }
@@ -51,6 +56,19 @@ public class EssensplanController {
     // Alle Essenspläne abrufen
     public void alleAbrufen(Callback<List<Essensplan>> callback) {
         ausfuehren(() -> essensplanVermittler.alleAbrufen(), callback);
+    }
+
+    // Alle Essenspläne löschen, deren Enddatum vor dem Stichtag liegt
+    public void abgelaufeneEssensplaeneLoeschen(String stichtag, Callback<Void> callback) {
+        ausfuehren(() -> {
+            if (einkaufslisteVermittler == null) {
+                throw new IllegalStateException("Für die Bereinigung muss der Einkaufslistenvermittler vorhanden sein.");
+            }
+            List<Essensplan> abgelaufenePlaene = essensplanVermittler.abgelaufeneAbrufen(stichtag);
+            for (Essensplan essensplan : abgelaufenePlaene) {einkaufslisteVermittler.essensplanLoeschen(essensplan.getId());
+            }
+            return null;
+        }, callback);
     }
 
     // Einen Essensplan mit allen Einträgen und Rezeptdetails abrufen

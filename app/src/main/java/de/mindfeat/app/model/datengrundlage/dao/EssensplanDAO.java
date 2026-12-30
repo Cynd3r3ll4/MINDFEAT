@@ -27,9 +27,13 @@ public interface EssensplanDAO {
     @Delete
     int loeschen(Essensplan essensplan);
 
-    // Alle gespeicherten Essenspläne nach Startdatum sortiert abrufen
-    @Query("SELECT * FROM essensplaene ORDER BY startDatum ASC, id ASC")
+    // Alle gespeicherten Essenspläne nach Startdatum absteigend abrufen
+    @Query("SELECT * FROM essensplaene ORDER BY startDatum DESC, id DESC")
     List<Essensplan> alleAbrufen();
+
+    // Essenspläne abrufen, deren Enddatum vor dem angegebenen Stichtag liegt
+    @Query("SELECT * FROM essensplaene WHERE endDatum < :stichtag")
+    List<Essensplan> vorEnddatumAbrufen(String stichtag);
 
     // Einen Essensplan anhand seiner ID abrufen
     @Query("SELECT * FROM essensplaene WHERE id = :id")

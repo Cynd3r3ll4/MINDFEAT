@@ -15,6 +15,7 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -25,6 +26,7 @@ import de.mindfeat.app.R;
 import de.mindfeat.app.controller.EssensplanController;
 import de.mindfeat.app.model.datengrundlage.ZentraleDatenbank;
 import de.mindfeat.app.model.datengrundlage.entitaeten.Essensplan;
+import de.mindfeat.app.model.vermittler.EinkaufslisteVermittler;
 import de.mindfeat.app.model.vermittler.EssensplanVermittler;
 import de.mindfeat.app.view.adapter.EssensplanAdapter;
 
@@ -69,7 +71,8 @@ public class EssensplanUebersichtActivity extends AppCompatActivity {
         datenbankExecutor = Executors.newSingleThreadExecutor();
         ZentraleDatenbank datenbank = ZentraleDatenbank.getInstance(getApplicationContext());
         EssensplanVermittler essensplanVermittler = new EssensplanVermittler(datenbank);
-        essensplanController = new EssensplanController(essensplanVermittler, datenbankExecutor, this::runOnUiThread);
+        EinkaufslisteVermittler einkaufslisteVermittler = new EinkaufslisteVermittler(datenbank);
+        essensplanController = new EssensplanController(essensplanVermittler, einkaufslisteVermittler, datenbankExecutor, this::runOnUiThread);
     }
 
     // Suchfeld mit der Essensplansuche verbinden
@@ -111,6 +114,29 @@ public class EssensplanUebersichtActivity extends AppCompatActivity {
                             return;
                         }
                         Toast.makeText(EssensplanUebersichtActivity.this, "Die Essenspläne konnten nicht geladen werden.", Toast.LENGTH_LONG).show();
+                    }
+                }
+        );
+    }
+
+    // Abgelaufene Essenspläne bereinigen und anschließend die Liste laden
+    private void essensplaeneBereinigenUndLaden() {
+        String stichtag = LocalDate.now().minusDays(365).toString();
+        essensplanController.abgelaufeneEssensplaeneLoeschen(stichtag, new EssensplanController.Callback<>() {
+                    @Override
+                    public void beiErfolg(Void ergebnis) {
+                        if (isFinishing() || isDestroyed()) {
+                            return;
+                        }
+                        essensplaeneLaden();
+                    }
+                    @Override
+                    public void beiFehler(Exception exception) {
+                        if (isFinishing() || isDestroyed()) {
+                            return;
+                        }
+                        Toast.makeText(EssensplanUebersichtActivity.this, "Abgelaufene Essenspläne konnten nicht bereinigt werden.", Toast.LENGTH_LONG).show();
+                        essensplaeneLaden();
                     }
                 }
         );
@@ -164,7 +190,7 @@ public class EssensplanUebersichtActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         if (essensplanController != null) {
-            essensplaeneLaden();
+            essensplaeneBereinigenUndLaden();
         }
     }
 

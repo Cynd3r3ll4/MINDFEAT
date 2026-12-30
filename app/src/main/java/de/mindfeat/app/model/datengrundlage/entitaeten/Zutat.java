@@ -41,13 +41,13 @@ public class Zutat {
         return name;
     }
 
+    // Name (Pflichtfeld, erster Buchstabe wird großgeschrieben)
     public void setName(String name) {
         if (name == null || name.trim().isEmpty()) {
-            throw new IllegalArgumentException(
-                    "Bitte gib der Zutat einen Namen."
-            );
+            throw new IllegalArgumentException("Bitte gib der Zutat einen Namen.");
         }
-
-        this.name = name.trim();
+        String bereinigt = name.trim();
+        int ersterCodePoint = bereinigt.codePointAt(0);
+        this.name = new String(Character.toChars(Character.toUpperCase(ersterCodePoint))) + bereinigt.substring(Character.charCount(ersterCodePoint));
     }
 }
