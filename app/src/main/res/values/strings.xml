@@ -139,4 +139,11 @@
     <string name="einkaufsliste_fehler_status">Der Status konnte nicht geändert werden.</string>
     <string name="einkaufsliste_fehler_anpassen">Menge oder Einheit konnten nicht gespeichert werden.</string>
 
+    <string name="statistik_jahres_titel">Top 3 Highlights des Jahres</string>
+    <string name="statistik_erstes_gericht_bild">Bild des meistgeplanten Gerichts</string>
+    <string name="statistik_erstes_jahr_hinweis">Deine erste Jahresstatistik erscheint nach 365 Tagen.</string>
+    <string name="statistik_naechste_auswertung">Deine nächste Jahresstatistik erscheint am %1$s.</string>
+    <string name="statistik_keine_gerichte">Im ausgewerteten Zeitraum wurden keine Gerichte geplant.</string>
+    <string name="statistik_fehler_laden">Die Statistik konnte nicht geladen werden.</string>
+
 </resources>

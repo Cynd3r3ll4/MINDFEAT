@@ -34,4 +34,8 @@ public interface EssensplanDAO {
     // Einen Essensplan anhand seiner ID abrufen
     @Query("SELECT * FROM essensplaene WHERE id = :id")
     Essensplan nachIdAbrufen(int id);
+
+    // Startdatum des zuerst gespeicherten Essensplans abrufen
+    @Query("SELECT startDatum FROM essensplaene ORDER BY id ASC LIMIT 1")
+    String erstesStartdatumAbrufen();
 }

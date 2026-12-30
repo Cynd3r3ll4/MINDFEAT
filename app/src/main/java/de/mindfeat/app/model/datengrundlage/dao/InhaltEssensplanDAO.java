@@ -42,4 +42,25 @@ public interface InhaltEssensplanDAO {
     // Alle Einträge für ein bestimmtes Datum abrufen
     @Query("SELECT * FROM inhalt_essensplan WHERE datum = :datum ORDER BY essensplanId ASC, id ASC")
     List<InhaltEssensplan> nachDatumAbrufen(String datum);
+
+    // Die drei am häufigsten geplanten Gerichte eines Zeitraums abrufen
+    @Query("SELECT r.id AS rezeptId, " +
+            "r.titel AS titel, " +
+            "r.bildPfad AS bildPfad, " +
+            "COUNT(i.id) AS anzahl " +
+            "FROM inhalt_essensplan i " +
+            "INNER JOIN rezepte r ON r.id = i.rezeptId " +
+            "WHERE i.datum >= :startDatum AND i.datum < :endDatum " +
+            "GROUP BY r.id, r.titel, r.bildPfad " +
+            "ORDER BY anzahl DESC, r.titel COLLATE NOCASE ASC " +
+            "LIMIT 3")
+    List<TopRezept> top3GerichteAbrufen(String startDatum, String endDatum);
+
+    // Ergebnis der Statistikabfrage
+    class TopRezept {
+        public int rezeptId;
+        public String titel;
+        public String bildPfad;
+        public int anzahl;
+    }
 }
