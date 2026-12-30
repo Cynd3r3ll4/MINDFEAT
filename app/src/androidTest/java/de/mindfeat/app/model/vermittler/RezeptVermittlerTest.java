@@ -16,6 +16,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
+import de.mindfeat.app.model.datengrundlage.dao.EinkaufslistenelementDAO;
 import de.mindfeat.app.model.datengrundlage.dao.KategorieDAO;
 import de.mindfeat.app.model.datengrundlage.dao.RezeptDAO;
 import de.mindfeat.app.model.datengrundlage.dao.RezeptKategorieDAO;
@@ -23,6 +24,7 @@ import de.mindfeat.app.model.datengrundlage.dao.RezeptZutatDAO;
 import de.mindfeat.app.model.datengrundlage.TestDatenbank;
 import de.mindfeat.app.model.datengrundlage.dao.ZubereitungsschrittDAO;
 import de.mindfeat.app.model.datengrundlage.dao.ZutatDAO;
+import de.mindfeat.app.model.datengrundlage.entitaeten.Einkaufslistenelement;
 import de.mindfeat.app.model.datengrundlage.entitaeten.Essensplan;
 import de.mindfeat.app.model.datengrundlage.entitaeten.InhaltEssensplan;
 import de.mindfeat.app.model.datengrundlage.entitaeten.Kategorie;
@@ -40,6 +42,8 @@ public class RezeptVermittlerTest {
     private ZubereitungsschrittDAO zubereitungsschrittDAO;
     private KategorieDAO kategorieDAO;
     private ZutatDAO zutatDAO;
+    private EinkaufslistenelementDAO einkaufslistenelementDAO;
+
 
     @Before
     public void setUp() {
@@ -51,6 +55,7 @@ public class RezeptVermittlerTest {
         zubereitungsschrittDAO = testDatenbank.getDatenbank().zubereitungsschrittDAO();
         kategorieDAO = testDatenbank.getDatenbank().kategorieDAO();
         zutatDAO = testDatenbank.getDatenbank().zutatDAO();
+        einkaufslistenelementDAO = testDatenbank.getDatenbank().einkaufslistenelementDAO();
     }
 
     @After
@@ -223,6 +228,42 @@ public class RezeptVermittlerTest {
         assertEquals(2, einheiten.size());
         assertTrue(einheitEnthalten(einheiten, "g"));
         assertTrue(einheitEnthalten(einheiten, "ml"));
+    }
+
+    // Einheiten, die ausschließlich in der Einkaufsliste verwendet werden, werden ebenfalls angeboten
+    @Test
+    public void alleEinheitenAbrufenBeruecksichtigtEinkaufsliste() {
+        Zutat putzmittel = zutatErstellen("Putzmittel");
+        Einkaufslistenelement element = new Einkaufslistenelement(putzmittel.getId(), 2.0, "Pck", false);
+        einkaufslistenelementDAO.einfuegen(element);
+        List<String> einheiten = rezeptVermittler.alleEinheitenAbrufen();
+        assertEquals(1, einheiten.size());
+        assertTrue(einheitEnthalten(einheiten, "Pck"));
+    }
+
+    // Gleiche Einheiten aus Rezepten und Einkaufsliste werden nur einmal zurückgegeben
+    @Test
+    public void alleEinheitenAbrufenVermeidetDoppelteEinheitenAusBeidenQuellen() {
+        Rezept rezept = rezeptErstellen("Kartoffelsuppe");
+        Zutat kartoffeln = zutatErstellen("Kartoffeln");
+        Zutat putzmittel = zutatErstellen("Putzmittel");
+        rezeptZutatDAO.einfuegen(new RezeptZutat(rezept.getId(), kartoffeln.getId(), 500.0, "g"));
+        Einkaufslistenelement element = new Einkaufslistenelement(putzmittel.getId(), 1.0, "G", false);
+        einkaufslistenelementDAO.einfuegen(element);
+        List<String> einheiten = rezeptVermittler.alleEinheitenAbrufen();
+        assertEquals(1, einheiten.size());
+        assertTrue(einheitEnthalten(einheiten, "g"));
+    }
+
+    // Einkaufslistenelemente ohne Einheit erzeugen keine leeren Vorschläge
+    @Test
+    public void alleEinheitenAbrufenIgnoriertLeereEinheiten() {
+        Zutat putzmittel = zutatErstellen("Putzmittel");
+        Einkaufslistenelement element = new Einkaufslistenelement(putzmittel.getId(), null, "   ", false);
+        einkaufslistenelementDAO.einfuegen(element);
+        List<String> einheiten = rezeptVermittler.alleEinheitenAbrufen();
+        assertNotNull(einheiten);
+        assertTrue(einheiten.isEmpty());
     }
 
     // Alle gespeicherten Zutaten werden zurückgegeben

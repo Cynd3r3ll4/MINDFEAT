@@ -1,0 +1,167 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/einkaufsliste"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="?attr/colorSurface"
+    tools:context=".view.activities.EinkaufslisteActivity">
+
+    <!-- Kopfzeile -->
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:layout_marginTop="4dp">
+
+        <TextView
+            style="@style/TextAppearance.Mindfeat.AppTitel"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="bottom|center"
+            android:text="@string/app_name" />
+
+        <ImageButton
+            android:id="@+id/btnEinkaufslisteStartseite"
+            style="@style/Widget.Mindfeat.NavigationIconButton"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_gravity="start|center_vertical"
+            android:contentDescription="@string/alternativtext_rezept_startseite"
+            android:src="@drawable/ic_home" />
+
+        <ImageButton
+            android:id="@+id/btnEinkaufslisteZurueck"
+            style="@style/Widget.Mindfeat.NavigationIconButton"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_gravity="end|center_vertical"
+            android:contentDescription="@string/alternativtext_zurueck"
+            android:src="@drawable/ic_zurueck" />
+
+    </FrameLayout>
+
+    <!-- Seitenüberschrift -->
+    <TextView
+        android:id="@+id/tvEinkaufslisteTitel"
+        style="@style/TextAppearance.Mindfeat.SeitenTitel"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:gravity="center"
+        android:text="@string/einkaufsliste" />
+
+    <!-- Eingabebereich -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="24dp"
+        android:layout_marginTop="12dp"
+        android:layout_marginEnd="24dp"
+        android:orientation="vertical">
+
+        <TextView
+            style="@style/TextAppearance.Mindfeat.Label"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/einkaufsliste_neues_element" />
+
+        <!-- Eingabefeld und Plus-Button -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp"
+            android:clipChildren="false"
+            android:clipToPadding="false">
+
+            <com.google.android.material.card.MaterialCardView
+                style="@style/Widget.Mindfeat.FeldContainer"
+                android:layout_width="0dp"
+                android:layout_height="52dp"
+                android:layout_weight="1"
+                android:layout_marginStart="2dp"
+                android:layout_marginEnd="2dp"
+                android:layout_marginTop="4dp"
+                android:layout_marginBottom="4dp">
+
+                <AutoCompleteTextView
+                    android:id="@+id/etEinkaufslisteNeuesElement"
+                    style="@style/Widget.Mindfeat.FeldEingabe"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:hint="@string/einkaufsliste_element_platzhalter"
+                    android:inputType="textCapSentences"
+                    android:singleLine="true"
+                    android:completionThreshold="1" />
+
+            </com.google.android.material.card.MaterialCardView>
+
+            <ImageButton
+                android:id="@+id/btnEinkaufslisteHinzufuegen"
+                style="@style/Widget.Mindfeat.AktionsIconButton"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_marginStart="8dp"
+                android:contentDescription="@string/alternativtext_einkaufsliste_hinzufuegen"
+                android:src="@drawable/ic_plus" />
+
+        </LinearLayout>
+
+    </LinearLayout>
+
+    <!-- Einkaufslisten -->
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:layout_marginTop="12dp"
+        android:fillViewport="true"
+        android:clipChildren="false"
+        android:clipToPadding="false">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="24dp"
+            android:layout_marginEnd="24dp"
+            android:orientation="vertical"
+            android:paddingBottom="24dp"
+            android:clipChildren="false"
+            android:clipToPadding="false">
+
+            <!-- Noch offene Elemente -->
+            <LinearLayout
+                android:id="@+id/layoutEinkaufslisteOffen"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:clipChildren="false"
+                android:clipToPadding="false" />
+
+            <!-- Abgehakte Elemente -->
+            <TextView
+                android:id="@+id/tvEinkaufslisteErledigtTitel"
+                style="@style/TextAppearance.Mindfeat.Label"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="28dp"
+                android:layout_marginBottom="8dp"
+                android:text="@string/einkaufsliste_erledigt" />
+
+            <LinearLayout
+                android:id="@+id/layoutEinkaufslisteErledigt"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:clipChildren="false"
+                android:clipToPadding="false" />
+
+        </LinearLayout>
+
+    </ScrollView>
+
+</LinearLayout>

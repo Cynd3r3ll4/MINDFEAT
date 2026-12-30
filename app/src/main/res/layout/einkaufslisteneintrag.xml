@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.google.android.material.card.MaterialCardView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginStart="2dp"
+    android:layout_marginEnd="2dp"
+    android:layout_marginTop="4dp"
+    android:layout_marginBottom="8dp"
+    app:cardBackgroundColor="?attr/colorSurface"
+    app:cardCornerRadius="10dp"
+    app:cardElevation="2dp"
+    app:strokeWidth="0dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="60dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="4dp"
+        android:paddingEnd="8dp">
+
+        <!-- Checkbox -->
+        <ImageButton
+            android:id="@+id/btnEinkaufslistenelementErledigt"
+            android:layout_width="40dp"
+            android:layout_height="48dp"
+            android:padding="7dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/einkaufsliste_status_aendern"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_checkbox_unchecked" />
+
+        <!-- Zutatenname -->
+        <TextView
+            android:id="@+id/tvEinkaufslistenelementName"
+            style="@style/TextAppearance.Mindfeat.DetailText"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="4dp"
+            android:layout_marginEnd="6dp"
+            android:maxLines="2"
+            android:ellipsize="end" />
+
+        <!-- Menge -->
+        <com.google.android.material.card.MaterialCardView
+            style="@style/Widget.Mindfeat.FeldContainer"
+            android:layout_width="64dp"
+            android:layout_height="44dp"
+            android:layout_marginEnd="6dp"
+            app:cardElevation="1dp">
+
+            <EditText
+                android:id="@+id/etEinkaufslistenelementMenge"
+                style="@style/Widget.Mindfeat.FeldEingabe"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:gravity="center"
+                android:inputType="numberDecimal"
+                android:singleLine="true"
+                android:paddingStart="2dp"
+                android:paddingEnd="2dp" />
+
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- Einheit -->
+        <com.google.android.material.card.MaterialCardView
+            style="@style/Widget.Mindfeat.FeldContainer"
+            android:layout_width="58dp"
+            android:layout_height="44dp"
+            app:cardElevation="1dp">
+
+            <AutoCompleteTextView
+                android:id="@+id/etEinkaufslistenelementEinheit"
+                style="@style/Widget.Mindfeat.FeldEingabe"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:gravity="center"
+                android:inputType="text"
+                android:singleLine="true"
+                android:completionThreshold="1"
+                android:paddingStart="2dp"
+                android:paddingEnd="2dp"/>
+
+        </com.google.android.material.card.MaterialCardView>
+
+    </LinearLayout>
+
+</com.google.android.material.card.MaterialCardView>

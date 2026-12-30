@@ -1,6 +1,7 @@
 package de.mindfeat.app.controller;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
 
 import de.mindfeat.app.model.datengrundlage.TestDatenbank;
 import de.mindfeat.app.model.datengrundlage.dao.EinkaufslistenbeitragDAO;
@@ -28,6 +29,9 @@ import java.util.concurrent.Executor;
 
 import static org.junit.Assert.*;
 
+import android.content.Context;
+import android.content.SharedPreferences;
+
 @RunWith(AndroidJUnit4.class)
 public class EinkaufslisteControllerTest {
 
@@ -40,8 +44,8 @@ public class EinkaufslisteControllerTest {
     private EinkaufslistenelementDAO elementDAO;
     private EssensplanDAO essensplanDAO;
     private ZutatDAO zutatDAO;
-
     private final Executor direkterExecutor = Runnable::run;
+    private SharedPreferences sharedPreferences;
 
     // Eine Testdatenbank für die Tests erstellen
     @Before
@@ -50,7 +54,10 @@ public class EinkaufslisteControllerTest {
         einkaufslisteVermittler = new EinkaufslisteVermittler(testDatenbank.getDatenbank());
         essensplanVermittler = new EssensplanVermittler(testDatenbank.getDatenbank());
         rezeptVermittler = new RezeptVermittler(testDatenbank.getDatenbank());
-        einkaufslisteController = new EinkaufslisteController(einkaufslisteVermittler, direkterExecutor, direkterExecutor);
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        sharedPreferences = context.getSharedPreferences("einkaufsliste_test", Context.MODE_PRIVATE);
+        sharedPreferences.edit().clear().commit();
+        einkaufslisteController = new EinkaufslisteController(einkaufslisteVermittler, direkterExecutor, direkterExecutor, sharedPreferences);
         beitragDAO = testDatenbank.getDatenbank().einkaufslistenbeitragDAO();
         elementDAO = testDatenbank.getDatenbank().einkaufslistenelementDAO();
         essensplanDAO = testDatenbank.getDatenbank().essensplanDAO();
@@ -127,6 +134,33 @@ public class EinkaufslisteControllerTest {
         assertEquals(Double.valueOf(500.0), elementAbrufen("Kartoffeln", "g").getMenge());
         assertEquals(Double.valueOf(200.0), elementAbrufen("Möhren", "g").getMenge());
         assertEquals(2, beitragDAO.nachEssensplanIdAbrufen(essensplanId).size());
+    }
+
+    // Prüfen, ob die Bearbeitung korrekt an den Vermittler weitergegeben wird
+    @Test
+    public void einkaufslistenelementMengeAnpassen() {
+        int essensplanId = essensplanAnlegen();
+        int rezeptId = rezeptAnlegen("Kartoffelsuppe", Collections.singletonList(new RezeptVermittler.ZutatAngabe("Kartoffeln", 1000.0, "g")), 2);
+        essensplanVermittler.inhaltHinzufuegen(essensplanId, rezeptId, "2026-11-03");
+        ErgebnisCallback<Void> uebernehmenCallback = new ErgebnisCallback<>();
+        einkaufslisteController.ausEssensplanHinzufuegen(essensplanId, uebernehmenCallback);
+        assertNull(uebernehmenCallback.fehler);
+        Einkaufslistenelement element = elementAbrufen("Kartoffeln", "g");
+        ErgebnisCallback<Void> anpassenCallback = new ErgebnisCallback<>();
+        einkaufslisteController.elementAnpassen(element.getId(), 1500.0, "g", anpassenCallback);
+        assertNull(anpassenCallback.fehler);
+        assertEquals(Double.valueOf(1500.0), elementDAO.nachIdAbrufen(element.getId()).getMenge());
+        List<Einkaufslistenbeitrag> beitraege = beitragDAO.nachEinkaufslistenelementIdAbrufen(element.getId());
+        assertEquals(2, beitraege.size());
+        Einkaufslistenbeitrag manuellerBeitrag = null;
+        for (Einkaufslistenbeitrag beitrag : beitraege) {
+            if (beitrag.getEssensplanId() == null) {
+                manuellerBeitrag = beitrag;
+                break;
+            }
+        }
+        assertNotNull(manuellerBeitrag);
+        assertEquals(Double.valueOf(500.0), manuellerBeitrag.getMenge());
     }
 
     // Beiträge eines Essensplans entfernen, manuelle Beiträge aber erhalten
@@ -231,5 +265,45 @@ public class EinkaufslisteControllerTest {
         public void beiFehler(Exception exception) {
             this.fehler = exception;
         }
+    }
+
+    // Erledigte Einträge werden in der Reihenfolge des Abhakens angezeigt
+    @Test
+    public void erledigteEintraegeNachAbhakreihenfolgeAbrufen() {
+        ErgebnisCallback<Integer> kartoffelnCallback = new ErgebnisCallback<>();
+        einkaufslisteController.manuellHinzufuegen("Kartoffeln", 500.0, "g", kartoffelnCallback);
+        ErgebnisCallback<Integer> moehrenCallback = new ErgebnisCallback<>();
+        einkaufslisteController.manuellHinzufuegen("Möhren", 300.0, "g", moehrenCallback);
+        ErgebnisCallback<Integer> milchCallback = new ErgebnisCallback<>();
+        einkaufslisteController.manuellHinzufuegen("Milch", 1.0, "l", milchCallback);
+        einkaufslisteController.erledigtSetzen(kartoffelnCallback.ergebnis, true, new ErgebnisCallback<>());
+        einkaufslisteController.erledigtSetzen(moehrenCallback.ergebnis, true, new ErgebnisCallback<>());
+        einkaufslisteController.erledigtSetzen(milchCallback.ergebnis, true, new ErgebnisCallback<>());
+        ErgebnisCallback<List<EinkaufslisteVermittler.EinkaufslistenDetails>> abrufenCallback = new ErgebnisCallback<>();
+        einkaufslisteController.alleAbrufen(abrufenCallback);
+        assertNull(abrufenCallback.fehler);
+        assertNotNull(abrufenCallback.ergebnis);
+        assertEquals(3, abrufenCallback.ergebnis.size());
+        assertEquals("Milch", abrufenCallback.ergebnis.get(0).getZutat().getName());
+        assertEquals("Möhren", abrufenCallback.ergebnis.get(1).getZutat().getName());
+        assertEquals("Kartoffeln", abrufenCallback.ergebnis.get(2).getZutat().getName());
+    }
+
+    // Es werden höchstens 20 erledigte Einträge zurückgegeben
+    @Test
+    public void hoechstensZwanzigErledigteEintraegeAbrufen() {
+        for (int i = 1; i <= 21; i++) {
+            ErgebnisCallback<Integer> hinzufuegenCallback = new ErgebnisCallback<>();
+            einkaufslisteController.manuellHinzufuegen("Zutat " + i, 1.0, "Stück", hinzufuegenCallback);
+            assertNull(hinzufuegenCallback.fehler);
+            assertNotNull(hinzufuegenCallback.ergebnis);
+            einkaufslisteController.erledigtSetzen(hinzufuegenCallback.ergebnis, true, new ErgebnisCallback<>());
+        }
+        ErgebnisCallback<List<EinkaufslisteVermittler.EinkaufslistenDetails>> abrufenCallback = new ErgebnisCallback<>();
+        einkaufslisteController.alleAbrufen(abrufenCallback);
+        assertNull(abrufenCallback.fehler);
+        assertNotNull(abrufenCallback.ergebnis);
+        assertEquals(20, abrufenCallback.ergebnis.size());
+        assertEquals("Zutat 21", abrufenCallback.ergebnis.get(0).getZutat().getName());
     }
 }

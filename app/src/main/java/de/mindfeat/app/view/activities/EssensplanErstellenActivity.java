@@ -62,6 +62,7 @@ import de.mindfeat.app.model.datengrundlage.ZentraleDatenbank;
 import de.mindfeat.app.model.datengrundlage.entitaeten.Essensplan;
 import de.mindfeat.app.model.datengrundlage.entitaeten.Kategorie;
 import de.mindfeat.app.model.datengrundlage.entitaeten.Rezept;
+import de.mindfeat.app.model.vermittler.EinkaufslisteVermittler;
 import de.mindfeat.app.model.vermittler.EssensplanVermittler;
 import de.mindfeat.app.model.vermittler.RezeptVermittler;
 import de.mindfeat.app.view.adapter.AutocompleteVorschlagAdapter;
@@ -93,6 +94,7 @@ public class EssensplanErstellenActivity extends AppCompatActivity {
     private final Map<LocalDate, String> zwischengespeicherteTagesEingaben = new HashMap<>();
     private final Map<String, Integer> portionswerte = new HashMap<>();
     private final Map<String, Integer> standardPortionen = new HashMap<>();
+    private EinkaufslisteVermittler einkaufslisteVermittler;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -118,9 +120,9 @@ public class EssensplanErstellenActivity extends AppCompatActivity {
     // Passt die Oberfläche an den Bearbeitungsmodus an
     private void bearbeitungsmodusEinrichten() {
         TextView titel = findViewById(R.id.tvEssensplanErstellenTitel);
-        titel.setText("Essensplan bearbeiten");
+        titel.setText(R.string.essensplan_bearbeiten);
         TextView speichernButton = findViewById(R.id.btnEssensplanSpeichern);
-        speichernButton.setText("Änderungen speichern");
+        speichernButton.setText(R.string.speichern);
     }
 
     // Lädt einen vorhandenen Essensplan zur Bearbeitung
@@ -203,7 +205,7 @@ public class EssensplanErstellenActivity extends AppCompatActivity {
         }
     }
 
-    // Verbindung zwischen Activity, Controller und Datenbank herstellen
+    // Verbindung zwischen Activity, Controllern und Datenbank herstellen
     private void datenverbindungEinrichten() {
         datenbankExecutor = Executors.newSingleThreadExecutor();
         ZentraleDatenbank datenbank = ZentraleDatenbank.getInstance(getApplicationContext());
@@ -211,6 +213,7 @@ public class EssensplanErstellenActivity extends AppCompatActivity {
         essensplanController = new EssensplanController(essensplanVermittler, datenbankExecutor, this::runOnUiThread);
         RezeptVermittler rezeptVermittler = new RezeptVermittler(datenbank);
         rezeptController = new RezeptController(rezeptVermittler, datenbankExecutor, this::runOnUiThread);
+        einkaufslisteVermittler = new EinkaufslisteVermittler(datenbank);
     }
 
     // Klickaktionen der statischen UI-Elemente
@@ -731,9 +734,7 @@ public class EssensplanErstellenActivity extends AppCompatActivity {
                             if (isFinishing() || isDestroyed()) {
                                 return;
                             }
-                            Toast.makeText(EssensplanErstellenActivity.this, "Der Essensplan wurde erfolgreich aktualisiert.", Toast.LENGTH_SHORT).show();
-                            setResult(RESULT_OK);
-                            finish();
+                            einkaufslisteNachPlanSpeichern(essensplanId, speichernButton, "Essensplan und Einkaufsliste wurden aktualisiert.");
                         }
                         @Override
                         public void beiFehler(Exception exception) {
@@ -752,9 +753,7 @@ public class EssensplanErstellenActivity extends AppCompatActivity {
                             if (isFinishing() || isDestroyed()) {
                                 return;
                             }
-                            Toast.makeText(EssensplanErstellenActivity.this, "Der Essensplan wurde erfolgreich gespeichert.", Toast.LENGTH_SHORT).show();
-                            setResult(RESULT_OK);
-                            finish();
+                            einkaufslisteNachPlanSpeichern(neueEssensplanId.intValue(), speichernButton, "Essensplan gespeichert und Einkaufsliste aktualisiert.");
                         }
                         @Override
                         public void beiFehler(Exception exception) {
@@ -767,6 +766,32 @@ public class EssensplanErstellenActivity extends AppCompatActivity {
                     }
             );
         }
+    }
+
+    // Übernimmt die gespeicherten Zutaten automatisch in die Einkaufsliste
+    private void einkaufslisteNachPlanSpeichern(int gespeicherteEssensplanId, View speichernButton, String erfolgsmeldung) {
+        datenbankExecutor.execute(() -> {
+            Exception fehler = null;
+            try {
+                einkaufslisteVermittler.ausEssensplanHinzufuegen(gespeicherteEssensplanId);
+            } catch (Exception exception) {
+                fehler = exception;
+            }
+            Exception endgueltigerFehler = fehler;
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                if (endgueltigerFehler != null) {
+                    speichernButton.setEnabled(true);
+                    Toast.makeText(EssensplanErstellenActivity.this, "Der Essensplan wurde gespeichert, " + "aber die Einkaufsliste konnte nicht " + "aktualisiert werden: " + endgueltigerFehler.getMessage(), Toast.LENGTH_LONG).show();
+                    return;
+                }
+                Toast.makeText(EssensplanErstellenActivity.this, erfolgsmeldung, Toast.LENGTH_SHORT).show();
+                setResult(RESULT_OK);
+                finish();
+            });
+        });
     }
 
     // Speichert die Eingabedaten und Vorschläge eines einzelnen Tages

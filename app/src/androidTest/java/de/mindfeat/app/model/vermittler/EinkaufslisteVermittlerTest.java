@@ -5,6 +5,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
@@ -318,5 +319,172 @@ public class EinkaufslisteVermittlerTest {
         List<Einkaufslistenbeitrag> beitraege = beitragDAO.nachEinkaufslistenelementIdAbrufen(element.getId());
         assertEquals(1, beitraege.size());
         assertNull(beitraege.get(0).getMenge());
+    }
+    // Ein neuer Essensplan öffnet einen erledigten Artikel und übernimmt nur die neu benötigte Menge
+    @Test
+    public void neuerEssensplanOeffnetErledigtenEintragMitNeuerMenge() {
+        int ersterEssensplanId = essensplanAnlegen();
+        int zweiterEssensplanId = essensplanAnlegen();
+        int erstesRezeptId = rezeptAnlegen("Kartoffelsuppe", Collections.singletonList(new RezeptVermittler.ZutatAngabe("Kartoffeln", 500.0, "g")), 2);
+        int zweitesRezeptId = rezeptAnlegen("Kartoffelauflauf", Collections.singletonList(new RezeptVermittler.ZutatAngabe("Kartoffeln", 300.0, "g")), 2);
+        essensplanVermittler.inhaltHinzufuegen(ersterEssensplanId, erstesRezeptId, "2026-11-03");
+        essensplanVermittler.inhaltHinzufuegen(zweiterEssensplanId, zweitesRezeptId, "2026-11-04");
+        einkaufslisteVermittler.ausEssensplanHinzufuegen(ersterEssensplanId);
+        Einkaufslistenelement element = elementAbrufen("Kartoffeln", "g");
+        einkaufslisteVermittler.erledigtSetzen(element.getId(), true);
+        einkaufslisteVermittler.ausEssensplanHinzufuegen(zweiterEssensplanId);
+        Einkaufslistenelement aktualisiertesElement = elementAbrufen("Kartoffeln", "g");
+        assertFalse(aktualisiertesElement.isErledigt());
+        assertEquals(Double.valueOf(300.0), aktualisiertesElement.getMenge());
+        List<Einkaufslistenbeitrag> beitraege = beitragDAO.nachEinkaufslistenelementIdAbrufen(aktualisiertesElement.getId());
+        assertEquals(1, beitraege.size());
+        assertEquals(Integer.valueOf(zweiterEssensplanId), beitraege.get(0).getEssensplanId());
+    }
+
+    // Die erneute Übernahme desselben unveränderten Essensplans öffnet einen erledigten Artikel nicht wieder
+    @Test
+    public void unveraenderterEssensplanLaesstEintragErledigt() {
+        int essensplanId = essensplanAnlegen();
+        int rezeptId = rezeptAnlegen("Kartoffelsuppe", Collections.singletonList(new RezeptVermittler.ZutatAngabe("Kartoffeln", 500.0, "g")), 2);
+        essensplanVermittler.inhaltHinzufuegen(essensplanId, rezeptId, "2026-11-03");
+        einkaufslisteVermittler.ausEssensplanHinzufuegen(essensplanId);
+        Einkaufslistenelement element = elementAbrufen("Kartoffeln", "g");
+        einkaufslisteVermittler.erledigtSetzen(element.getId(), true);
+        einkaufslisteVermittler.ausEssensplanHinzufuegen(essensplanId);
+        Einkaufslistenelement aktualisiertesElement = elementAbrufen("Kartoffeln", "g");
+        assertTrue(aktualisiertesElement.isErledigt());
+        assertEquals(Double.valueOf(500.0), aktualisiertesElement.getMenge());
+    }
+
+    // Beim manuellen Wiederöffnen werden Menge und Einheit zurückgesetzt
+    @Test
+    public void erledigtenEintragManuellWiederOeffnenSetztAngabenZurueck() {
+        einkaufslisteVermittler.manuellHinzufuegen("Kartoffeln", 500.0, "g");
+        Einkaufslistenelement element = elementAbrufen("Kartoffeln", "g");
+        einkaufslisteVermittler.erledigtSetzen(element.getId(), true);
+        einkaufslisteVermittler.erledigtSetzen(element.getId(), false);
+        Einkaufslistenelement aktualisiertesElement = elementDAO.nachIdAbrufen(element.getId());
+        assertNotNull(aktualisiertesElement);
+        assertFalse(aktualisiertesElement.isErledigt());
+        assertNull(aktualisiertesElement.getMenge());
+        assertNull(aktualisiertesElement.getEinheit());
+        List<Einkaufslistenbeitrag> beitraege = beitragDAO.nachEinkaufslistenelementIdAbrufen(aktualisiertesElement.getId());
+        assertEquals(1, beitraege.size());
+        assertNull(beitraege.get(0).getEssensplanId());
+        assertNull(beitraege.get(0).getMenge());
+    }
+
+    // Der gewünschte Gesamtwert kann über oder unter der vom Essensplan benötigten Menge liegen
+    @Test
+    public void mengenanpassungSpeichertPositiveUndNegativeDifferenz() {
+        int essensplanId = essensplanAnlegen();
+        int rezeptId = rezeptAnlegen("Kartoffelsuppe", Collections.singletonList(new RezeptVermittler.ZutatAngabe("Kartoffeln", 1000.0, "g")), 2);
+        essensplanVermittler.inhaltHinzufuegen(essensplanId, rezeptId, "2026-11-03");
+        einkaufslisteVermittler.ausEssensplanHinzufuegen(essensplanId);
+        Einkaufslistenelement element = elementAbrufen("Kartoffeln", "g");
+        einkaufslisteVermittler.elementAnpassen(element.getId(), 1500.0, "g");
+        List<Einkaufslistenbeitrag> beitraege = beitragDAO.nachEinkaufslistenelementIdAbrufen(element.getId());
+        assertEquals(2, beitraege.size());
+        assertEquals(Double.valueOf(1500.0), elementDAO.nachIdAbrufen(element.getId()).getMenge());
+        Einkaufslistenbeitrag manuellerBeitrag = null;
+        for (Einkaufslistenbeitrag beitrag : beitraege) {
+            if (beitrag.getEssensplanId() == null) {
+                manuellerBeitrag = beitrag;
+                break;
+            }
+        }
+        assertNotNull(manuellerBeitrag);
+        assertEquals(Double.valueOf(500.0), manuellerBeitrag.getMenge());
+        einkaufslisteVermittler.elementAnpassen(element.getId(), 800.0, "g");
+        Einkaufslistenelement angepasstesElement = elementDAO.nachIdAbrufen(element.getId());
+        assertEquals(Double.valueOf(800.0), angepasstesElement.getMenge());
+        beitraege = beitragDAO.nachEinkaufslistenelementIdAbrufen(element.getId());
+        manuellerBeitrag = null;
+        for (Einkaufslistenbeitrag beitrag : beitraege) {
+            if (beitrag.getEssensplanId() == null) {
+                manuellerBeitrag = beitrag;
+                break;
+            }
+        }
+        assertNotNull(manuellerBeitrag);
+        assertEquals(Double.valueOf(-200.0), manuellerBeitrag.getMenge());
+    }
+
+    // Manuelle Anpassungen bleiben bestehen, auch bei Aktualisierung der Essensplan-Mengen
+    @Test
+    public void manuelleMengendifferenzBleibtBeiPlanaktualisierungErhalten() {
+        int essensplanId = essensplanAnlegen();
+        int rezeptId = rezeptAnlegen("Kartoffelsuppe", Collections.singletonList(new RezeptVermittler.ZutatAngabe("Kartoffeln", 1000.0, "g")), 2);
+        essensplanVermittler.inhaltHinzufuegen(essensplanId, rezeptId, "2026-11-03");
+        einkaufslisteVermittler.ausEssensplanHinzufuegen(essensplanId);
+        Einkaufslistenelement element = elementAbrufen("Kartoffeln", "g");
+        einkaufslisteVermittler.elementAnpassen(element.getId(), 800.0, "g");
+        RezeptZutat rezeptZutat = rezeptZutatDAO.nachRezeptIdAbrufen(rezeptId).get(0);
+        rezeptZutat.setMenge(1200.0);
+        rezeptZutatDAO.aktualisieren(rezeptZutat);
+        einkaufslisteVermittler.ausEssensplanHinzufuegen(essensplanId);
+        Einkaufslistenelement aktualisiertesElement = elementDAO.nachIdAbrufen(element.getId());
+        assertEquals(Double.valueOf(1000.0), aktualisiertesElement.getMenge());
+        List<Einkaufslistenbeitrag> beitraege = beitragDAO.nachEinkaufslistenelementIdAbrufen(element.getId());
+        assertEquals(2, beitraege.size());
+        boolean manuellerBeitragVorhanden = false;
+        for (Einkaufslistenbeitrag beitrag : beitraege) {
+            if (beitrag.getEssensplanId() == null) {
+                manuellerBeitragVorhanden = true;
+                assertEquals(Double.valueOf(-200.0), beitrag.getMenge());
+            } else {
+                assertEquals(Integer.valueOf(essensplanId), beitrag.getEssensplanId());
+                assertEquals(Double.valueOf(1200.0), beitrag.getMenge());
+            }
+        }
+        assertTrue(manuellerBeitragVorhanden);
+    }
+
+    // Korrekte Umrechnung und Ergänzung
+    @Test
+    public void einheitenumrechnungUndWeitererEssensplanWerdenKorrektVerarbeitet() {
+        int ersterEssensplanId = essensplanAnlegen();
+        int ersterRezeptId = rezeptAnlegen("Kartoffelsuppe", Collections.singletonList(new RezeptVermittler.ZutatAngabe("Kartoffeln", 1000.0, "g")), 2);
+        essensplanVermittler.inhaltHinzufuegen(ersterEssensplanId, ersterRezeptId, "2026-11-03");
+        einkaufslisteVermittler.ausEssensplanHinzufuegen(ersterEssensplanId);
+        Einkaufslistenelement element = elementAbrufen("Kartoffeln", "g");
+        einkaufslisteVermittler.elementAnpassen(element.getId(), 1.5, "kg");
+        Einkaufslistenelement umgerechnetesElement = elementDAO.nachIdAbrufen(element.getId());
+        assertEquals("kg", umgerechnetesElement.getEinheit());
+        assertEquals(Double.valueOf(1.5), umgerechnetesElement.getMenge());
+        int zweiterEssensplanId = essensplanAnlegen();
+        int zweiterRezeptId = rezeptAnlegen("Kartoffelauflauf", Collections.singletonList(new RezeptVermittler.ZutatAngabe("Kartoffeln", 500.0, "g")), 2);
+        essensplanVermittler.inhaltHinzufuegen(zweiterEssensplanId, zweiterRezeptId, "2026-11-04");
+        einkaufslisteVermittler.ausEssensplanHinzufuegen(zweiterEssensplanId);
+        List<Einkaufslistenelement> elemente = elementDAO.nachZutatIdAbrufen(umgerechnetesElement.getZutatId());
+        assertEquals(1, elemente.size());
+        Einkaufslistenelement endgueltigesElement = elemente.get(0);
+        assertEquals("kg", endgueltigesElement.getEinheit());
+        assertEquals(Double.valueOf(2.0), endgueltigesElement.getMenge());
+        List<Einkaufslistenbeitrag> beitraege = beitragDAO.nachEinkaufslistenelementIdAbrufen(endgueltigesElement.getId());
+        assertEquals(3, beitraege.size());
+    }
+
+    // keine Umrechnung ungleicher Einheiten
+    @Test
+    public void inkompatibleEinheitenWerdenNichtUmgerechnet() {
+        int essensplanId = essensplanAnlegen();
+        int rezeptId = rezeptAnlegen("Kartoffelsuppe", Collections.singletonList(new RezeptVermittler.ZutatAngabe("Kartoffeln", 1000.0, "g")), 2);
+        essensplanVermittler.inhaltHinzufuegen(essensplanId, rezeptId, "2026-11-03");
+        einkaufslisteVermittler.ausEssensplanHinzufuegen(essensplanId);
+        Einkaufslistenelement element = elementAbrufen("Kartoffeln", "g");
+        try {
+            einkaufslisteVermittler.elementAnpassen(element.getId(), 1.0, "ml");
+            fail("Eine Umrechnung von g in ml muss abgelehnt werden.");
+        } catch (IllegalArgumentException erwartet) {
+            // Erwartetes Verhalten
+        }
+        Einkaufslistenelement unveraendertesElement = elementDAO.nachIdAbrufen(element.getId());
+        assertNotNull(unveraendertesElement);
+        assertEquals("g", unveraendertesElement.getEinheit());
+        assertEquals(Double.valueOf(1000.0), unveraendertesElement.getMenge());
+        List<Einkaufslistenbeitrag> beitraege = beitragDAO.nachEinkaufslistenelementIdAbrufen(element.getId());
+        assertEquals(1, beitraege.size());
+        assertEquals(Double.valueOf(1000.0), beitraege.get(0).getMenge());
     }
 }

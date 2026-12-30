@@ -90,9 +90,8 @@ public class Einkaufslistenbeitrag {
     }
 
     public void setMenge(Double menge) {
-        if (menge != null
-                && (!Double.isFinite(menge) || menge <= 0)) {
-            throw new IllegalArgumentException("Bitte trage eine Menge ein.");
+        if (menge != null && !Double.isFinite(menge)) {
+            throw new IllegalArgumentException("Die Menge muss eine gültige Zahl sein.");
         }
         this.menge = menge;
     }

@@ -1,6 +1,7 @@
 package de.mindfeat.app.model.vermittler;
 
 import de.mindfeat.app.model.datengrundlage.ZentraleDatenbank;
+import de.mindfeat.app.model.datengrundlage.dao.EinkaufslistenelementDAO;
 import de.mindfeat.app.model.datengrundlage.dao.KategorieDAO;
 import de.mindfeat.app.model.datengrundlage.dao.RezeptDAO;
 import de.mindfeat.app.model.datengrundlage.dao.RezeptKategorieDAO;
@@ -8,6 +9,7 @@ import de.mindfeat.app.model.datengrundlage.dao.RezeptZutatDAO;
 import de.mindfeat.app.model.datengrundlage.dao.ZubereitungsschrittDAO;
 import de.mindfeat.app.model.datengrundlage.dao.ZutatDAO;
 
+import de.mindfeat.app.model.datengrundlage.entitaeten.Einkaufslistenelement;
 import de.mindfeat.app.model.datengrundlage.entitaeten.Kategorie;
 import de.mindfeat.app.model.datengrundlage.entitaeten.Rezept;
 import de.mindfeat.app.model.datengrundlage.entitaeten.RezeptKategorie;
@@ -26,6 +28,7 @@ public class RezeptVermittler {
     private final RezeptDAO rezeptDAO;
     private final ZutatDAO zutatDAO;
     private final RezeptZutatDAO rezeptZutatDAO;
+    private final EinkaufslistenelementDAO einkaufslistenelementDAO;
     private final KategorieDAO kategorieDAO;
     private final RezeptKategorieDAO rezeptKategorieDAO;
     private final ZubereitungsschrittDAO zubereitungsschrittDAO;
@@ -41,6 +44,7 @@ public class RezeptVermittler {
         rezeptDAO = datenbank.rezeptDAO();
         zutatDAO = datenbank.zutatDAO();
         rezeptZutatDAO = datenbank.rezeptZutatDAO();
+        einkaufslistenelementDAO = datenbank.einkaufslistenelementDAO();
         kategorieDAO = datenbank.kategorieDAO();
         rezeptKategorieDAO = datenbank.rezeptKategorieDAO();
         zubereitungsschrittDAO = datenbank.zubereitungsschrittDAO();
@@ -256,9 +260,13 @@ public class RezeptVermittler {
         });
     }
 
-    // Alle bereits verwendeten Einheiten für Autocomplete-Vorschläge abrufen
+    // Alle bereits verwendeten Einheiten aus Rezepten und Einkaufsliste für Autocomplete-Vorschläge abrufen
     public List<String> alleEinheitenAbrufen() {
-        List<String> gespeicherteEinheiten = rezeptZutatDAO.alleEinheitenAbrufen();
+        List<String> gespeicherteEinheiten = new ArrayList<>();
+        gespeicherteEinheiten.addAll(rezeptZutatDAO.alleEinheitenAbrufen());
+        for (Einkaufslistenelement element : einkaufslistenelementDAO.alleAbrufen()) {
+            gespeicherteEinheiten.add(element.getEinheit());
+        }
         List<String> eindeutigeEinheiten = new ArrayList<>();
         for (String einheit : gespeicherteEinheiten) {
             if (einheit == null || einheit.trim().isEmpty()) {
