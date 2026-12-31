@@ -128,7 +128,7 @@
 
     <string name="einkaufsliste">Einkaufsliste</string>
     <string name="einkaufsliste_neues_element">Neues Element hinzufügen</string>
-    <string name="einkaufsliste_element_platzhalter">Zutat eingeben ...</string>
+    <string name="einkaufsliste_element_platzhalter">Zutat eingeben …</string>
     <string name="einkaufsliste_erledigt">Erledigt</string>
     <string name="alternativtext_einkaufsliste_hinzufuegen">Element zur Einkaufsliste hinzufügen</string>
     <string name="einkaufsliste_status_aendern">Erledigt-Status ändern</string>
@@ -145,5 +145,6 @@
     <string name="statistik_naechste_auswertung">Deine nächste Jahresstatistik erscheint am %1$s.</string>
     <string name="statistik_keine_gerichte">Im ausgewerteten Zeitraum wurden keine Gerichte geplant.</string>
     <string name="statistik_fehler_laden">Die Statistik konnte nicht geladen werden.</string>
+    <string name="statistik_gericht_haeufigkeit">%1$s (%2$dx)</string>
 
 </resources>

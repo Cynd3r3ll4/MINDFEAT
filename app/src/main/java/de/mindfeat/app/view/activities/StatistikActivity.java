@@ -225,15 +225,15 @@ public class StatistikActivity extends AppCompatActivity {
         StatistikRezept ersterPlatz = rezepte.get(0);
         cardErsterPlatz.setVisibility(View.VISIBLE);
         tvPlatz1.setVisibility(View.VISIBLE);
-        tvPlatz1.setText("1. " + ersterPlatz.titel);
+        tvPlatz1.setText(getString(R.string.statistik_gericht_haeufigkeit, ersterPlatz.titel, ersterPlatz.anzahl));
         bildFuerErstenPlatzLaden(ersterPlatz.bildPfad);
         if (rezepte.size() >= 2) {
             tvPlatz2.setVisibility(View.VISIBLE);
-            tvPlatz2.setText("2. " + rezepte.get(1).titel);
+            tvPlatz2.setText(getString(R.string.statistik_gericht_haeufigkeit, rezepte.get(1).titel, rezepte.get(1).anzahl));
         }
         if (rezepte.size() >= 3) {
             tvPlatz3.setVisibility(View.VISIBLE);
-            tvPlatz3.setText("3. " + rezepte.get(2).titel);
+            tvPlatz3.setText(getString(R.string.statistik_gericht_haeufigkeit, rezepte.get(2).titel, rezepte.get(2).anzahl));
         }
     }
 
