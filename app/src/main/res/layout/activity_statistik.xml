@@ -81,7 +81,7 @@
                     android:layout_height="match_parent"
                     android:contentDescription="@string/statistik_erstes_gericht_bild"
                     android:scaleType="centerCrop"
-                    android:src="@drawable/pexels_bild_rezepte" />
+                    android:src="@android:drawable/ic_menu_gallery" />
 
             </com.google.android.material.card.MaterialCardView>
 

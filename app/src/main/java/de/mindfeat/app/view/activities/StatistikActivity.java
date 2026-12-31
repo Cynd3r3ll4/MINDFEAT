@@ -116,6 +116,37 @@ public class StatistikActivity extends AppCompatActivity {
         );
     }
 
+    // Temporäre Vorschau: Top 3 aller bisher geplanten Rezepte anzeigen → über onCreate() anstelle von statistikLaden()
+    private void statistikVorschauLaden() {
+
+        LocalDate startDatum = LocalDate.of(1900, 1, 1);
+        LocalDate endDatum = LocalDate.now().plusDays(1);
+
+        statistikController.top3Abrufen(
+                startDatum,
+                endDatum,
+                new StatistikController.Callback<>() {
+
+                    @Override
+                    public void beiErfolg(List<InhaltEssensplanDAO.TopRezept> ergebnis) {
+                        if (!activityIstAktiv()) {
+                            return;
+                        }
+
+                        List<StatistikRezept> rezepte =
+                                statistikRezepteUmwandeln(ergebnis);
+
+                        statistikAnzeigen(rezepte);
+                    }
+
+                    @Override
+                    public void beiFehler(Exception exception) {
+                        statistikFehlerAnzeigen();
+                    }
+                }
+        );
+    }
+
     // Den aktuellen Statistikzeitraum bestimmen
     private void statistikZeitraumLaden(String startdatum) {
         statistikController.zeitraumErmitteln(startdatum, LocalDate.now(), new StatistikController.Callback<>() {
@@ -243,7 +274,7 @@ public class StatistikActivity extends AppCompatActivity {
         if (bitmap != null) {
             ivErstesBild.setImageBitmap(bitmap);
         } else {
-            ivErstesBild.setImageResource(R.drawable.pexels_bild_rezepte);
+            ivErstesBild.setImageResource(android.R.drawable.ic_menu_gallery);
         }
     }
 
